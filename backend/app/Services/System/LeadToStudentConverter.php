@@ -5,6 +5,7 @@ namespace App\Services\System;
 use App\Models\System\Guardian;
 use App\Models\System\Lead;
 use App\Models\System\Student;
+use App\Models\System\StudentPackage;
 use App\Models\User;
 use App\Support\System\IdentityEmail;
 use Illuminate\Support\Facades\DB;
@@ -123,5 +124,68 @@ class LeadToStudentConverter
 
             return $student;
         });
+    }
+
+    /**
+     * A closed lead's package figures as the package stores them (price in minor units).
+     *
+     * @return array{package_hours:int, tariff_at_time:int, currency:?string}
+     */
+    public function termsOf(Lead $lead): array
+    {
+        return [
+            'package_hours'  => (int) $lead->package_hours,
+            'tariff_at_time' => (int) round((float) $lead->subscription_price * 100),
+            'currency'       => $lead->currency ? strtoupper($lead->currency) : null,
+        ];
+    }
+
+    /**
+     * The hours, price and currency on a closed lead are the deal the student enrolled on, and
+     * package #0 carries that deal. Correcting them on the lead used to save on the lead alone:
+     * the form said 5 hours while the package went on counting 4, which looked like the system
+     * refusing the edit.
+     *
+     * Only what this save actually changed is carried over — re-saving a lead to fix a phone
+     * number must not undo a package someone corrected on the payments page since. A cleared box
+     * means "no figure on file", never 0 hours or a free package.
+     *
+     * @param  array{package_hours:int, tariff_at_time:int, currency:?string}  $before  termsOf() before the edit
+     */
+    public function applyEditedTerms(Lead $lead, array $before): void
+    {
+        $student = $lead->student;
+        if (! $student || $lead->status !== 'closed') {
+            return;
+        }
+
+        $changed = array_filter(
+            array_diff_assoc($this->termsOf($lead), $before),
+            fn ($value) => is_string($value) ? $value !== '' : (int) $value > 0,
+        );
+        if (! $changed) {
+            return;
+        }
+
+        $first = StudentPackage::where('student_id', $student->id)
+            ->where('package_hours', '>', 0)
+            ->orderBy('package_number')
+            ->first();
+        if (! $first) {
+            return;
+        }
+
+        // The student's defaults follow, as at conversion, so packages opened later inherit them.
+        $student->update(array_filter([
+            'package_hours_default' => $changed['package_hours'] ?? null,
+            'hourly_rate_minor'     => $changed['tariff_at_time'] ?? null,
+            'currency'              => $changed['currency'] ?? null,
+        ], fn ($value) => $value !== null));
+
+        $first->update($changed);
+
+        // New hours re-shift every lesson; a new price or currency reaches a follow-on package the
+        // engine opened ahead of time and nobody has touched yet.
+        $this->packages->rebuild($student->fresh());
     }
 }

@@ -2,6 +2,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type Paginated } from '@/lib/system/api'
 import { idempotencyHeaders, type SubmissionKeyFor } from '@/lib/system/submission-key'
+import { invalidatePackageDerived } from '@/lib/system/packageCache'
 import type { Lead, LeadDetail, LeadAnalytics } from '@/types/system/lead'
 
 interface LeadFilters {
@@ -73,7 +74,11 @@ export function useUpdateLead(id: number | string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       api<{ data: LeadDetail }>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(data) }).then(r => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['system', 'leads'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['system', 'leads'] })
+      // A closed lead's hours/price are carried to the student's package #0 and re-shift it.
+      invalidatePackageDerived(qc)
+    },
   })
 }
 

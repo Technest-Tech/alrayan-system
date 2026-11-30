@@ -150,7 +150,10 @@ class LeadController extends Controller
             unset($data['source']);
         }
 
-        DB::transaction(function () use ($lead, $data, $status, $teacherId, $teacherTouched, $request) {
+        // A lead that is already closed carries the student's enrolment deal (see applyEditedTerms).
+        $termsBefore = $lead->status === 'closed' ? $this->converter->termsOf($lead) : null;
+
+        DB::transaction(function () use ($lead, $data, $status, $teacherId, $teacherTouched, $request, $termsBefore) {
             $lead->update($data);
 
             if ($teacherTouched) {
@@ -173,6 +176,10 @@ class LeadController extends Controller
             }
 
             $this->mirrorIdentityToStudent($lead, $data);
+
+            if ($termsBefore !== null) {
+                $this->converter->applyEditedTerms($lead, $termsBefore);
+            }
         });
 
         return new LeadDetailResource($lead->fresh(['supervisor', 'courseInterest', 'followUps', 'student']));
