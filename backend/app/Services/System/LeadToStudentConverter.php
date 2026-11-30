@@ -96,6 +96,14 @@ class LeadToStudentConverter
                 ], $studentData));
             }
 
+            // Closed before the rebuild below: until then the engine treats the student as only
+            // trying the academy and won't let their first package fill up.
+            $lead->update([
+                'status'                  => 'closed',
+                'converted_to_student_id' => $student->id,
+                'student_id'              => $student->id,
+            ]);
+
             // The student's down payment IS lesson Package #0: a real package carrying the enrolled
             // hours that opens already paid. ensureFirstPackage also upgrades the legacy forms of
             // this record (#0 with zero hours, or a trial package numbered #1) without losing lessons.
@@ -112,12 +120,6 @@ class LeadToStudentConverter
             // back at the trial lesson, so there is no status change for the observer to see.
             $this->teacherNotifier->packagePaid($lessonPackage);
             rescue(fn () => $this->treasury->syncPackage($lessonPackage, moneyJustMoved: true));
-
-            $lead->update([
-                'status'                  => 'closed',
-                'converted_to_student_id' => $student->id,
-                'student_id'              => $student->id,
-            ]);
 
             return $student;
         });

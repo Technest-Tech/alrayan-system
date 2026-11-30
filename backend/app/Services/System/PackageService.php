@@ -265,6 +265,16 @@ class PackageService
             $maxNumber  = $highest === null ? self::FIRST_PACKAGE_NUMBER - 1 : (int) $highest;
             $firstNumber = (int) ($packages->min('package_number') ?? self::FIRST_PACKAGE_NUMBER);
 
+            // Until the lead is closed there is no deal: the first package is only a placeholder
+            // (1 hour, since nobody has entered a size yet). Lessons wait in it rather than
+            // "completing" it — which raised a package-completed task, told the teacher and put a
+            // new unpaid package on the payments page for a student who had only tried the
+            // academy. Closing the lead sizes the package and the next rebuild counts as normal.
+            $awaitingEnrolment = $student->awaitingEnrolment();
+            $limitOf = fn (StudentPackage $pkg): int => $awaitingEnrolment && (int) $pkg->package_number === $firstNumber
+                ? PHP_INT_MAX
+                : max(1, (int) $pkg->package_hours) * 60;
+
             $nextPackage = function () use (&$slots, &$slotIndex, &$maxNumber, $student, $heldLessons, $firstNumber) {
                 if ($slotIndex < $slots->count()) {
                     $pkg = $slots[$slotIndex++];
@@ -327,12 +337,12 @@ class PackageService
 
                 while ($remaining > 0) {
                     if ($current === null) { $current = $nextPackage(); $currentMin = 0; }
-                    $limit = max(1, (int) $current->package_hours) * 60;
+                    $limit = $limitOf($current);
 
                     if ($currentMin >= $limit) {
                         $completedPackageIds[$current->id] = true;
                         $current = $nextPackage(); $currentMin = 0;
-                        $limit = max(1, (int) $current->package_hours) * 60;
+                        $limit = $limitOf($current);
                     }
 
                     $place = min($remaining, $limit - $currentMin);
@@ -366,7 +376,7 @@ class PackageService
             // successor, so open the next one here: a finished package with no pending
             // follow-up leaves the student invisible on the payments page even though the
             // completion task is telling support to chase them for the next one.
-            if ($current !== null && $currentMin >= max(1, (int) $current->package_hours) * 60) {
+            if ($current !== null && $currentMin >= $limitOf($current)) {
                 $completedPackageIds[$current->id] = true;
 
                 $next = $nextPackage();

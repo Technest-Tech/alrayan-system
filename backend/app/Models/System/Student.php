@@ -56,6 +56,18 @@ class Student extends Model
         return $this->hasMany(StudentPackage::class, 'student_id')->orderBy('package_number');
     }
 
+    /**
+     * Provisioned from a CRM lead that hasn't been closed yet: the student is trying the academy
+     * but hasn't enrolled, so there is no package deal for their lessons to use up. Students with
+     * no lead at all (created by hand, imported) are never awaiting enrolment.
+     */
+    public function awaitingEnrolment(): bool
+    {
+        $statuses = Lead::where('student_id', $this->id)->pluck('status');
+
+        return $statuses->isNotEmpty() && ! $statuses->contains('closed');
+    }
+
     public function lessons()
     {
         return $this->hasMany(Lesson::class, 'student_id')->latest('scheduled_at');

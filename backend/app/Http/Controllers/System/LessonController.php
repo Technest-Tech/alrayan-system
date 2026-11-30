@@ -143,7 +143,7 @@ class LessonController extends Controller
             'added_by'         => auth()->id(),
             'scheduled_at'     => $scheduledAt,
             'duration_minutes' => $request->duration_minutes,
-            'status'           => $request->input('status', 'scheduled'),
+            'status'           => $this->trialUntilEnrolled($student, $request->input('status', 'scheduled')),
             'content'          => $request->content,
             'notes'            => $request->notes,
             'homework'         => $request->homework,
@@ -168,6 +168,30 @@ class LessonController extends Controller
         }
 
         return new LessonResource($lesson);
+    }
+
+    /**
+     * The trial is free, whatever the teacher ticks. A lesson recorded as attended (or any other
+     * status that uses up hours) for a student who hasn't enrolled yet and has had no trial is
+     * their trial, so it is stored as one: it never counts against a package and is not paid to
+     * the teacher. Teachers routinely recorded the trial as "Attended", which used up the
+     * student's first package before they had paid for anything.
+     *
+     * Only one lesson becomes the trial, so a student who already had theirs is charged normally,
+     * and students who never came through the CRM are never touched.
+     */
+    private function trialUntilEnrolled(Student $student, string $status, ?int $lessonId = null): string
+    {
+        if (! in_array($status, Lesson::CONSUMING_STATUSES, true) || ! $student->awaitingEnrolment()) {
+            return $status;
+        }
+
+        $hadTrial = Lesson::where('student_id', $student->id)
+            ->where('status', 'trial')
+            ->when($lessonId, fn ($q) => $q->whereKeyNot($lessonId))
+            ->exists();
+
+        return $hadTrial ? $status : 'trial';
     }
 
     /**
@@ -221,6 +245,10 @@ class LessonController extends Controller
                 $student = Student::find($data['student_id']);
                 abort_unless($student && $student->assigned_teacher_id === $teacherId, 403, 'You can only assign your own students.');
             }
+        }
+
+        if (isset($data['status']) && ($target = Student::find($data['student_id'] ?? $lesson->student_id))) {
+            $data['status'] = $this->trialUntilEnrolled($target, $data['status'], $lesson->id);
         }
 
         $lesson->update($data);
