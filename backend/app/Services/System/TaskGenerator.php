@@ -16,21 +16,9 @@ class TaskGenerator
      */
     public function generate(string $type, ?Model $related, array $attributes): Task
     {
-        $meta = Task::TYPE_META[$type] ?? ['priority' => 'medium', 'role' => null];
-
-        $defaults = array_merge([
-            'priority'      => $meta['priority'],
-            'assignee_role' => $meta['role'],
-            'status'        => 'new',
-        ], $attributes);
-
         $task = Task::firstOrCreate(
-            [
-                'type'         => $type,
-                'related_type' => $related ? $related->getMorphClass() : null,
-                'related_id'   => $related?->getKey(),
-            ],
-            $defaults,
+            $this->identity($type, $related),
+            $this->withDefaults($type, $attributes),
         );
 
         if ($task->wasRecentlyCreated) {
@@ -38,6 +26,27 @@ class TaskGenerator
         }
 
         return $task;
+    }
+
+    /** @return array{type:string, related_type:?string, related_id:mixed} */
+    private function identity(string $type, ?Model $related): array
+    {
+        return [
+            'type'         => $type,
+            'related_type' => $related ? $related->getMorphClass() : null,
+            'related_id'   => $related?->getKey(),
+        ];
+    }
+
+    private function withDefaults(string $type, array $attributes): array
+    {
+        $meta = Task::TYPE_META[$type] ?? ['priority' => 'medium', 'role' => null];
+
+        return array_merge([
+            'priority'      => $meta['priority'],
+            'assignee_role' => $meta['role'],
+            'status'        => 'new',
+        ], $attributes);
     }
 
     /** Package fully consumed → support reviews and prepares the next package. */
@@ -60,7 +69,7 @@ class TaskGenerator
                 ->first(fn ($candidate) => $candidate !== null)
             ?? $student?->assignedTeacher;
 
-        return $this->generate('package_complete', $package, [
+        $attributes = [
             'title'      => $student?->name ?? "Package #{$package->package_number}",
             'student_id' => $package->student_id,
             'teacher_id' => $teacher?->id,
@@ -73,7 +82,30 @@ class TaskGenerator
                 'tariff_minor'   => $package->tariff_at_time,
                 'currency'       => $package->currency,
             ],
-        ]);
+        ];
+
+        // One task per completion, not one per package for ever. A package that "completed" while
+        // it was a 1-hour placeholder (before the lead was closed) or before its hours were raised
+        // already has a task, often closed long ago — and that old task silently swallowed the
+        // real completion, so nobody chased the student for the next package.
+        $identity = $this->identity('package_complete', $package);
+        $latest   = Task::where($identity)->latest('id')->first();
+
+        if (! $latest || (int) ($latest->payload['package_hours'] ?? $package->package_hours) === (int) $package->package_hours) {
+            return $latest ?? $this->generate('package_complete', $package, $attributes);
+        }
+
+        // Still being worked on: bring its figures up to the package's real size.
+        if ($latest->status !== 'done') {
+            $latest->update($attributes);
+
+            return $latest;
+        }
+
+        $task = Task::create($identity + $this->withDefaults('package_complete', $attributes));
+        $this->notify($task);
+
+        return $task;
     }
 
     /** A scheduled session was cancelled → support is informed of the schedule removal. */
