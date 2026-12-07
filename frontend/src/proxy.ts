@@ -8,7 +8,7 @@ import {
   unprefixedLocale,
   type Locale,
 } from '@/i18n/config'
-import { isBlockedCountry, isBot } from '@/i18n/negotiate'
+import { isBot } from '@/i18n/negotiate'
 
 // Next 16 renamed the `middleware` convention to `proxy`. This file also owns
 // locale routing for the public marketing site: French lives under a `/fr`
@@ -79,13 +79,6 @@ function remember<T extends NextResponse>(res: T, locale: Locale, current: Local
   return res
 }
 
-const BLOCKED_PAGE = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Not available</title></head>
-<body style="font-family:system-ui,sans-serif;text-align:center;padding:4rem 1rem;color:#0b1f3a">
-<p>This website is not available in your country.</p>
-<p lang="ar" dir="rtl">هذا الموقع غير متاح في بلدك.</p>
-</body></html>`
-
 /** `/sitemap.xml`, `/robots.txt`, `/og-default.jpg` — never language-routed. */
 function isFile(path: string) {
   return path.slice(path.lastIndexOf('/')).includes('.')
@@ -111,13 +104,6 @@ export function proxy(req: NextRequest) {
   }
 
   // ── Public marketing site (site host) ──
-  if (isBlockedCountry(req.headers)) {
-    return new NextResponse(BLOCKED_PAGE, {
-      status: 403,
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-    })
-  }
-
   // Resolve locale from the `/fr` prefix, then run the rest of the routing on
   // the un-prefixed path.
   const stored = req.cookies.get(LOCALE_COOKIE)?.value

@@ -18,14 +18,9 @@ function visit(path: string, headers: Record<string, string> = {}, host = SITE) 
   return proxy(new NextRequest(`https://${host}${path}`, { headers: { host, ...headers } }))
 }
 
-describe('Egypt block', () => {
-  it('refuses the public site, including the French pages', () => {
-    expect(visit('/', { 'x-country-code': 'EG' }).status).toBe(403)
-    expect(visit('/fr/courses', { 'x-country-code': 'EG' }).status).toBe(403)
-  })
-
-  it('leaves the admin console open', () => {
-    expect(visit('/login', { 'x-country-code': 'EG' }, APP).status).toBe(200)
+describe('every country', () => {
+  it('serves the public site in Egypt too', () => {
+    expect(visit('/fr', { 'x-country-code': 'EG' }).status).toBe(200)
   })
 
   it('serves the site when the country is unknown', () => {
