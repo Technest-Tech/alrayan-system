@@ -4,20 +4,29 @@
 export const locales = ['en', 'fr'] as const
 export type Locale = (typeof locales)[number]
 
-export const defaultLocale: Locale = 'en'
+/** The language shown to a visitor who has not chosen one. */
+export const defaultLocale: Locale = 'fr'
+
+/**
+ * The language served from un-prefixed URLs (`/courses`); French lives under
+ * `/fr`. This is about addresses only, and is deliberately separate from
+ * `defaultLocale`: changing which language visitors see first must not move
+ * every URL the site has already published and been indexed at.
+ */
+export const unprefixedLocale: Locale = 'en'
 
 /** Request header the proxy attaches so server code can read the active locale. */
 export const LOCALE_HEADER = 'x-locale'
 
 /**
- * Cookie holding the language a visitor picked or was sent to: written by the
- * `/fr` prefix and by the switcher, so a manual choice is never overruled on the
- * next page. A detected English is not stored, so detection can still send that
- * visitor to French later.
+ * Cookie holding the language the visitor is browsing in. Written by the `/fr`
+ * prefix, by the switcher, and by the first redirect to the default, so a
+ * manual choice is never overruled on the next page.
  *
- * Renamed from `azhary.locale`, which also stored detected English for a year.
- * That kept visitors in France on English, and their cookies can't be told apart
- * from a manual choice, so the old name is ignored.
+ * Kept from the days of country detection: back then a detected English was
+ * never stored, so an English found in this cookie is a visitor's own choice and
+ * is still honoured now that French is the default. (The older `azhary.locale`
+ * also stored detected English and stays ignored.)
  */
 export const LOCALE_COOKIE = 'azhary.locale.v2'
 

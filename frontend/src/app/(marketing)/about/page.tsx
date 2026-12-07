@@ -316,7 +316,7 @@ export default async function AboutPage() {
                 Book Free Trial Class
               </LinkButton>
               <a
-                href={whatsappLink(t('common.waDefault'))}
+                href={whatsappLink()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2.5 h-14 px-7 rounded-xl border border-white/30 text-white font-medium hover:border-accent hover:text-accent transition-colors"

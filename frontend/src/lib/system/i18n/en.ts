@@ -34,6 +34,7 @@ export const en = {
     profitability: 'Profitability',
     siteTeachers:  'Site Teachers',
     siteReviews:   'Reviews',
+    siteApplications: 'Teacher Applications',
     siteTraffic:   'Site Traffic',
     siteSettings:  'Site Settings',
   },

@@ -21,7 +21,7 @@ export default async function NotFound() {
         <Container>
           <div className="text-center max-w-lg mx-auto">
             <p className="font-arabic text-accent text-4xl mb-4" dir="rtl" lang="ar" aria-hidden="true">
-              أكاديمية زاد
+              أكاديمية أزهري
             </p>
             <h1 className="heading-xl font-display text-primary mb-4">{t('notFound.title')}</h1>
             <p className="text-muted-text text-lg mb-8">{t('notFound.body')}</p>

@@ -13,6 +13,7 @@ use App\Http\Resources\System\LeadDetailResource;
 use App\Http\Resources\System\LeadResource;
 use App\Http\Resources\System\StudentDetailResource;
 use App\Models\System\Lead;
+use App\Models\System\Student;
 use App\Models\User;
 use App\Services\System\LeadPipelineService;
 use App\Services\System\LeadToStudentConverter;
@@ -85,24 +86,9 @@ class LeadController extends Controller
         $lead = DB::transaction(function () use ($data, $teacherId, $convert, $request) {
             $lead = Lead::create($data);
 
-            // users.email is unique, and a lead often shares an address with someone already
-            // in the system (a sibling, a returning family). Keep the real address on the lead
-            // and let the student identity fall back to a synthesized one, as edits already do.
-            $emailIsFree = $lead->email && ! User::where('email', $lead->email)->exists();
-
             // Every new lead is provisioned as a real student (+ user, role=student) up front,
             // with NO payment/package details yet. Payment is finalised later on close/convert.
-            $student = $this->studentCreator->create([
-                'name'                => $lead->name,
-                'email'               => $emailIsFree ? $lead->email : null,
-                'whatsapp'            => $lead->whatsapp ?? $lead->phone,
-                'gender'              => $lead->gender,
-                'country'             => $lead->country,
-                'timezone'            => Setting::get('academy.default_timezone', 'UTC'),
-                'student_type'        => 'adult',
-                'source'              => 'lead',
-                'assigned_teacher_id' => $teacherId,
-            ], $request->user()?->id);
+            $student = $this->provisionStudent($lead, $teacherId, $request->user()?->id);
 
             $leadUpdates = ['student_id' => $student->id];
             // Assigning a teacher up front means the lead is ready for its trial lesson.
@@ -157,9 +143,19 @@ class LeadController extends Controller
             $lead->update($data);
 
             if ($teacherTouched) {
-                // Propagate the (re)assignment to the linked student so it stays filterable
-                // by teacher in the calendar. A null clears the assignment.
-                $lead->student?->update(['assigned_teacher_id' => $teacherId]);
+                if (! $lead->student && $teacherId) {
+                    // Leads from the website booking form are created without a student.
+                    // The assignment used to be dropped silently here (`student?->update`)
+                    // while the lead still moved to "waiting for trial", so the teacher
+                    // never saw the student. Provision one now, as store() does.
+                    $student = $this->provisionStudent($lead, $teacherId, $request->user()?->id);
+                    $lead->update(['student_id' => $student->id]);
+                    $lead->setRelation('student', $student);
+                } else {
+                    // Propagate the (re)assignment to the linked student so it stays filterable
+                    // by teacher in the calendar. A null clears the assignment.
+                    $lead->student?->update(['assigned_teacher_id' => $teacherId]);
+                }
 
                 // Assigning a teacher advances an early-stage lead to "waiting for trial" —
                 // unless the same edit picked a status of its own, which always wins.
@@ -183,6 +179,30 @@ class LeadController extends Controller
         });
 
         return new LeadDetailResource($lead->fresh(['supervisor', 'courseInterest', 'followUps', 'student']));
+    }
+
+    /**
+     * Provision the real student (+ `users` identity, role=student) behind a lead.
+     *
+     * users.email is unique, and a lead often shares an address with someone already
+     * in the system (a sibling, a returning family). Keep the real address on the lead
+     * and let the student identity fall back to a synthesized one, as edits already do.
+     */
+    private function provisionStudent(Lead $lead, ?int $teacherId, ?int $actorId): Student
+    {
+        $emailIsFree = $lead->email && ! User::where('email', $lead->email)->exists();
+
+        return $this->studentCreator->create([
+            'name'                => $lead->name,
+            'email'               => $emailIsFree ? $lead->email : null,
+            'whatsapp'            => $lead->whatsapp ?? $lead->phone,
+            'gender'              => $lead->gender,
+            'country'             => $lead->country,
+            'timezone'            => Setting::get('academy.default_timezone', 'UTC'),
+            'student_type'        => 'adult',
+            'source'              => 'lead',
+            'assigned_teacher_id' => $teacherId,
+        ], $actorId);
     }
 
     /**

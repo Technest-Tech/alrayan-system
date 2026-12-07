@@ -4,6 +4,7 @@ namespace App\Services\System\Reports;
 
 use App\Models\System\Lesson;
 use App\Services\System\WhatsAppDispatcher;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Spatie\Browsershot\Browsershot;
@@ -89,6 +90,17 @@ class LessonReportRenderer
         }
         if ($args = $config['chromium_arguments']) {
             $shot->addChromiumArguments($args);
+        }
+        if ($home = $config['home'] ?? null) {
+            File::ensureDirectoryExists($home, 0700);
+            // browser.cjs merges these as {...options.env, ...process.env}, so a HOME
+            // the PHP process already has (FPM's /var/www) wins over ours. Chrome reads
+            // the XDG dirs first, and FPM doesn't set them, so those are what land.
+            $shot->setEnvironmentOptions([
+                'HOME'            => $home,
+                'XDG_CONFIG_HOME' => $home . '/.config',
+                'XDG_CACHE_HOME'  => $home . '/.cache',
+            ]);
         }
         foreach (['node_binary' => 'setNodeBinary', 'npm_binary' => 'setNpmBinary', 'chrome_path' => 'setChromePath', 'node_module_path' => 'setNodeModulePath'] as $key => $setter) {
             if ($config[$key]) {

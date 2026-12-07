@@ -8,6 +8,7 @@ import { whatsappLink } from '@/config/site'
 import { fetchTeachers, fetchTeacher } from '@/content/teachersApi'
 import { TeacherCard } from '@/components/teachers/TeacherCard'
 import { ReviewForm } from '@/components/teachers/ReviewForm'
+import { TeacherReviewList } from '@/components/teachers/TeacherReviewList'
 import { getLocale } from '@/i18n/getLocale'
 import type { Locale } from '@/i18n/config'
 import { getT } from '@/i18n/getDictionary'
@@ -27,6 +28,16 @@ import {
   Baby,
   Quote,
 } from 'lucide-react'
+
+/**
+ * The per-criterion review scores and the weekly schedule are still the same
+ * computed placeholders for every teacher, so they stay off. Stats, career and
+ * degrees show whatever is filled in for the teacher in the admin panel, and
+ * each one hides itself while it is empty.
+ */
+const SHOW_COMPUTED_TEACHER_FACTS = false
+
+const STAT_COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' }
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -82,9 +93,6 @@ function reviewsLabel(n: number, tr: (k: string) => string): string {
   return n === 1 ? tr('teacherPage.reviewWord') : tr('teacherPage.reviewsWord')
 }
 
-/** Reviews shown before the list becomes its own scroll area. */
-const REVIEWS_BEFORE_SCROLL = 3
-
 /**
  * Quotation marks for the active language. English takes curly doubles; French
  * takes guillemets with the narrow no-break spaces its typography requires
@@ -93,16 +101,6 @@ const REVIEWS_BEFORE_SCROLL = 3
 const QUOTE_MARKS: Record<Locale, { open: string; close: string }> = {
   en: { open: '\u201C', close: '\u201D' },
   fr: { open: '\u00AB\u202F', close: '\u202F\u00BB' },
-}
-
-function Stars({ rating, label, className = 'size-4' }: { rating: number; label: string; className?: string }) {
-  return (
-    <span className="flex" aria-label={label}>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Star key={i} className={`${className} ${i < Math.round(rating) ? 'fill-accent text-accent' : 'text-white/25'}`} aria-hidden="true" />
-      ))}
-    </span>
-  )
 }
 
 export default async function TeacherPage({ params }: Props) {
@@ -114,6 +112,30 @@ export default async function TeacherPage({ params }: Props) {
 
   const similar = (await fetchTeachers(locale)).filter((x) => x.id !== id).slice(0, 6)
   const bookMsg = tr('teacherPage.waBook', { name: t.name })
+
+  const num = new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'en-US')
+  const avgRating = t.reviews.length
+    ? t.reviews.reduce((sum, r) => sum + r.rating, 0) / t.reviews.length
+    : 0
+  const stats = [
+    t.coursesGiven > 0 && {
+      key: 'courses', Icon: BookOpen, value: num.format(t.coursesGiven), label: tr('teacherPage.coursesGiven'),
+    },
+    t.teachingHours > 0 && {
+      key: 'hours', Icon: Clock, value: num.format(t.teachingHours), label: tr('teacherPage.hoursTaught'),
+    },
+    t.reviews.length > 0 && {
+      key: 'rating',
+      Icon: Star,
+      value: <>{avgRating.toFixed(1)}<span className="text-base text-white/50"> /5</span></>,
+      label: `${t.reviews.length} ${reviewsLabel(t.reviews.length, tr)}`,
+    },
+    t.yearsExperience > 0 && {
+      key: 'years', Icon: Briefcase, value: num.format(t.yearsExperience), label: tr('teacherPage.yearsExperience'),
+    },
+  ]
+    .filter((x): x is Exclude<typeof x, false> => Boolean(x))
+    .slice(0, 3)
 
   const whyChooseMe = [
     t.forChildren && tr('teacherPage.whySuitableChildren'),
@@ -195,24 +217,19 @@ export default async function TeacherPage({ params }: Props) {
                 {t.quote}
               </p>
 
-              {/* Stats */}
-              <div className="mt-7 grid max-w-2xl grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03] py-5">
-                <div className="px-4 text-center">
-                  <BookOpen className="mx-auto mb-2 size-5 text-emerald-400" aria-hidden="true" />
-                  <div className="font-display text-2xl font-bold text-white">{t.coursesGiven}</div>
-                  <div className="mt-0.5 text-xs text-white/45">{tr('teacherPage.coursesGiven')}</div>
-                </div>
-                <div className="px-4 text-center">
-                  <Clock className="mx-auto mb-2 size-5 text-emerald-400" aria-hidden="true" />
-                  <div className="font-display text-2xl font-bold text-white">{t.teachingHours.toLocaleString()}</div>
-                  <div className="mt-0.5 text-xs text-white/45">{tr('teacherPage.hoursTaught')}</div>
-                </div>
-                <div className="px-4 text-center">
-                  <Star className="mx-auto mb-2 size-5 text-emerald-400" aria-hidden="true" />
-                  <div className="font-display text-2xl font-bold text-white">{t.rating.toFixed(1)}<span className="text-base text-white/50"> /5</span></div>
-                  <div className="mt-0.5 text-xs text-white/45">{t.reviewsCount} {reviewsLabel(t.reviewsCount, tr)}</div>
-                </div>
+              {/* Stats — admin-panel figures; the rating is the average of the
+                  published reviews shown further down, never a typed-in score. */}
+              {stats.length > 0 && (
+              <div className={`mt-7 grid max-w-2xl ${STAT_COLS[stats.length]} divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03] py-5`}>
+                {stats.map(({ key, Icon, value, label }) => (
+                  <div key={key} className="px-4 text-center">
+                    <Icon className="mx-auto mb-2 size-5 text-emerald-400" aria-hidden="true" />
+                    <div className="font-display text-2xl font-bold text-white">{value}</div>
+                    <div className="mt-0.5 text-xs text-white/45">{label}</div>
+                  </div>
+                ))}
               </div>
+              )}
 
               {/* Tags */}
               <div className="mt-6 flex flex-wrap gap-2">
@@ -282,6 +299,9 @@ export default async function TeacherPage({ params }: Props) {
               </blockquote>
             </Panel>
 
+            {/* Journey — role at the academy plus the degrees on file */}
+            {(t.journey.length > 0 || t.certifications.length > 0) && (
+            <>
             {/* Journey */}
             <Panel>
               <PanelTitle>{tr('teacherPage.journey')}</PanelTitle>
@@ -301,6 +321,8 @@ export default async function TeacherPage({ params }: Props) {
                 ))}
               </ol>
 
+              {t.certifications.length > 0 && (
+              <>
               <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-emerald-300">
                 <Award className="size-4" aria-hidden="true" /> {tr('teacherPage.certificationsDiplomas')}
               </h3>
@@ -309,13 +331,18 @@ export default async function TeacherPage({ params }: Props) {
                   <li key={i} className="flex items-start gap-2.5">
                     <Check className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-hidden="true" />
                     <span className="text-sm text-white/75">
-                      <span className="font-medium text-white">{c.title}</span> — {c.org}{' '}
-                      <span className="text-white/40">({c.year})</span>
+                      <span className="font-medium text-white">{c.title}</span>
+                      {c.org && <> — {c.org}</>}
+                      {c.year && <span className="text-white/40"> ({c.year})</span>}
                     </span>
                   </li>
                 ))}
               </ul>
+              </>
+              )}
             </Panel>
+            </>
+            )}
 
             {/* Teaching style */}
             <Panel>
@@ -349,6 +376,9 @@ export default async function TeacherPage({ params }: Props) {
                 <span className="text-sm text-white/45">{t.reviews.length} {reviewsLabel(t.reviews.length, tr)}</span>
               </div>
 
+              {/* Per-criterion scores were computed, not collected */}
+              {SHOW_COMPUTED_TEACHER_FACTS && (
+              <>
               {/* Breakdown */}
               <div className="mb-7 grid grid-cols-2 gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-5 sm:grid-cols-4">
                 {breakdown.map((b) => (
@@ -358,40 +388,17 @@ export default async function TeacherPage({ params }: Props) {
                   </div>
                 ))}
               </div>
+              </>
+              )}
 
-              {/* Review list — about three cards are visible and the rest scroll,
-                  so a well-reviewed teacher does not push the availability and
-                  booking sections out of reach. At or below the threshold the list
-                  renders at its natural height, with no scrollbar to explain. */}
+              {/* Review list — a long one scrolls on its own so a well-reviewed
+                  teacher does not push the rest of the page out of reach. */}
               {t.reviews.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-5 py-8 text-center text-sm text-white/45">
                   {tr('teacherPage.noReviews')}
                 </p>
               ) : (
-                <div
-                  className={
-                    t.reviews.length > REVIEWS_BEFORE_SCROLL
-                      ? 'max-h-[22rem] overflow-y-auto pr-2 [scrollbar-color:rgba(255,255,255,0.25)_transparent] [scrollbar-width:thin]'
-                      : undefined
-                  }
-                >
-                  <ul className="space-y-3">
-                    {t.reviews.map((r) => (
-                      <li key={r.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-secondary to-accent text-sm font-semibold text-white" aria-hidden="true">
-                            {r.author.charAt(0)}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-white">{r.author}</span>
-                            <Stars rating={r.rating} label={tr('common.ratingAria', { rating: r.rating })} className="size-3.5" />
-                          </div>
-                        </div>
-                        <p className="mt-2.5 text-sm leading-relaxed text-white/65">{r.text}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <TeacherReviewList reviews={t.reviews} />
               )}
             </Panel>
 
@@ -404,6 +411,9 @@ export default async function TeacherPage({ params }: Props) {
 
           {/* ── Sidebar ── */}
           <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+            {/* Same placeholder schedule for every teacher */}
+            {SHOW_COMPUTED_TEACHER_FACTS && (
+            <>
             {/* Availability */}
             <Panel className="p-5 sm:p-6">
               <PanelTitle icon={CalendarDays}>{tr('teacherPage.availability')}</PanelTitle>
@@ -429,6 +439,8 @@ export default async function TeacherPage({ params }: Props) {
                 <MessageCircle className="size-5" aria-hidden="true" /> {tr('teacherPage.bookNow')}
               </a>
             </Panel>
+            </>
+            )}
 
             {/* Why choose me */}
             <Panel className="p-5 sm:p-6">

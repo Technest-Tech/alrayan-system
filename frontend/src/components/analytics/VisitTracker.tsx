@@ -18,7 +18,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8001'
 
 /** Key under which the per-tab session id is kept. */
-const SESSION_KEY = 'zad.sid'
+const SESSION_KEY = 'azhary.sid'
 
 /**
  * An id that lives for one browsing session in one tab, so the dashboard can

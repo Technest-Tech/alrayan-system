@@ -6,6 +6,8 @@ use App\Models\Course;
 use App\Models\System\Lead;
 use App\Models\System\LeadFollowUp;
 use App\Models\System\Teacher;
+use App\Models\TrialBooking;
+use App\Services\System\LeadFromTrialBookingConverter;
 use App\Models\User;
 use App\Support\System\Permissions\PermissionRegistry;
 use Spatie\Permission\Models\Role;
@@ -217,6 +219,42 @@ class LeadEndpointsTest extends SystemTestCase
 
         $this->assertSame('waiting_for_trial', $lead->fresh()->status);
         $this->assertDatabaseHas('sys_students', ['id' => $lead->student_id, 'assigned_teacher_id' => $teacher->id]);
+    }
+
+    public function test_assigning_a_teacher_to_a_website_lead_reaches_the_teachers_students(): void
+    {
+        // Leads from the public booking form are created without a student. Assigning a
+        // teacher used to be dropped silently while the lead still moved to "waiting for
+        // trial", so the teacher never saw the student.
+        $booking = TrialBooking::create([
+            'reference'       => 'TB-TEST-1',
+            'name'            => 'Website Visitor',
+            'email'           => null,
+            'phone'           => '+33612345678',
+            'country'         => 'France',
+            'age_group'       => 'kid-9-12',
+            'course_interest' => 'Coran',
+            'preferred_time'  => 'evening',
+            'timezone'        => 'Europe/Paris',
+        ]);
+        $lead = app(LeadFromTrialBookingConverter::class)->convert($booking);
+        $this->assertNull($lead->student_id);
+
+        ['user' => $teacherUser, 'teacher' => $teacher] = $this->teacherUser();
+
+        $this->actingAs($this->adminUser(), 'sanctum')
+            ->patchJson("/api/system/leads/{$lead->id}", ['assigned_teacher_id' => $teacher->id])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'waiting_for_trial');
+
+        $lead->refresh();
+        $this->assertNotNull($lead->student_id);
+        $this->assertDatabaseHas('sys_students', ['id' => $lead->student_id, 'assigned_teacher_id' => $teacher->id]);
+
+        $this->actingAs($teacherUser, 'sanctum')
+            ->getJson('/api/system/teachers/me/students')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $lead->student_id]);
     }
 
     public function test_creating_a_trial_lesson_advances_lead_to_waiting_for_payment(): void

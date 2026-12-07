@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ContactMessage;
+use App\Models\TeacherApplication;
 use App\Models\TrialBooking;
 
 class BookingReferenceGenerator
@@ -15,6 +16,11 @@ class BookingReferenceGenerator
     public function forContact(): string
     {
         return $this->generate('CT', fn ($n) => ContactMessage::where('reference', $n)->exists());
+    }
+
+    public function forTeacherApplication(): string
+    {
+        return $this->generate('TA', fn ($n) => TeacherApplication::where('reference', $n)->exists());
     }
 
     private function generate(string $prefix, callable $exists): string

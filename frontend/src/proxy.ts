@@ -3,10 +3,12 @@ import {
   LOCALE_COOKIE,
   LOCALE_COOKIE_MAX_AGE,
   LOCALE_HEADER,
+  defaultLocale,
   isLocale,
+  unprefixedLocale,
   type Locale,
 } from '@/i18n/config'
-import { detectLocale, isBlockedCountry, isBot } from '@/i18n/negotiate'
+import { isBlockedCountry, isBot } from '@/i18n/negotiate'
 
 // Next 16 renamed the `middleware` convention to `proxy`. This file also owns
 // locale routing for the public marketing site: French lives under a `/fr`
@@ -15,14 +17,12 @@ import { detectLocale, isBlockedCountry, isBot } from '@/i18n/negotiate'
 // (see src/i18n/getLocale.ts).
 //
 // Language is resolved in this order, first hit wins:
-//   1. the URL — `/fr/...` is French, anything else is English;
-//   2. the locale cookie — what the visitor last browsed in or picked
-//      with the switcher;
-//   3. the country the request comes from, then `Accept-Language`
-//      (see src/i18n/negotiate.ts) — only while no cookie is set. A detected
-//      English is not written to the cookie (see the end of `proxy`).
-// A visitor detected as French-speaking is redirected to the French twin of the
-// URL they asked for, so the address bar always agrees with the page.
+//   1. the `/fr` prefix — always French;
+//   2. the language cookie — what the visitor last browsed in or picked with
+//      the switcher;
+//   3. the default language — French, whatever their country or browser says.
+// A visitor who lands on an un-prefixed URL without having chosen English is
+// redirected to its French twin, so the address bar always agrees with the page.
 
 const APP_HOST = process.env.NEXT_PUBLIC_APP_HOST!   // app.azharyfr.com OR app.localhost:3000
 const SITE_HOST = process.env.NEXT_PUBLIC_SITE_HOST! // alrayan-academy.com OR localhost:3000
@@ -37,6 +37,7 @@ function isAppHost(host: string) {
 
 const MARKETING_PATHS = [
   '/about', '/courses', '/pricing', '/faq', '/contact', '/blog', '/countries',
+  '/privacy', '/terms', '/legal-notice', '/join-us',
 ]
 
 const SYSTEM_PATHS = [
@@ -65,7 +66,7 @@ function serve(req: NextRequest, pathname: string, locale: Locale, mode: 'next' 
  * responses that are otherwise identical for everyone.
  *
  * Readable by the browser on purpose: the switcher writes it before navigating
- * so that leaving French is not undone by detection on the next request.
+ * so that leaving French is not undone on the next request.
  */
 function remember<T extends NextResponse>(res: T, locale: Locale, current: Locale | null): T {
   if (current === locale) return res
@@ -122,7 +123,7 @@ export function proxy(req: NextRequest) {
   const stored = req.cookies.get(LOCALE_COOKIE)?.value
   const chosen = isLocale(stored) ? stored : null
 
-  let locale: Locale = 'en'
+  let locale: Locale = unprefixedLocale
   let basePath = pathname
   let prefixed = false
   if (pathname === '/fr' || pathname.startsWith('/fr/')) {
@@ -137,33 +138,29 @@ export function proxy(req: NextRequest) {
     return serve(req, '/not-found', locale, 'rewrite')
   }
 
-  // An un-prefixed URL is English unless we know — or can tell — that the
-  // visitor reads French, in which case send them to the French twin. Crawlers
-  // and static files are left alone: both languages must stay reachable at
-  // their own URL for the hreflang pair in src/lib/seo.ts to hold.
+  // An un-prefixed URL is English only for a visitor who chose English; everyone
+  // else goes to the French twin. Crawlers and static files are left alone: both
+  // languages must stay reachable at their own URL for the hreflang pair in
+  // src/lib/seo.ts to hold.
   if (!prefixed) {
     if (isFile(basePath) || isBot(req.headers.get('user-agent'))) {
       return serve(req, basePath, locale, 'next')
     }
 
-    const preferred = chosen ?? detectLocale(req.headers)
+    const preferred = chosen ?? defaultLocale
     if (preferred === 'fr') {
       const url = req.nextUrl.clone()
       url.pathname = basePath === '/' ? '/fr' : `/fr${basePath}`
       const res = remember(NextResponse.redirect(url, 307), 'fr', chosen)
       // Keep this hop out of every cache in front of us: it is decided per
-      // visitor, from their country and their cookie.
+      // visitor, from their cookie.
       res.headers.set('Cache-Control', 'no-store')
       return res
     }
     locale = preferred
   }
 
-  // Only the `/fr` prefix is remembered here. An un-prefixed page is either a stored
-  // English (nothing to write) or a detected one, and storing that would pin the
-  // visitor to English, e.g. if their country was unknown on this request.
-  const res = serve(req, basePath, locale, 'next')
-  return prefixed ? remember(res, locale, chosen) : res
+  return remember(serve(req, basePath, locale, 'next'), locale, chosen)
 }
 
 export const config = {

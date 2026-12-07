@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\BlogController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\CourseApiController;
+use App\Http\Controllers\Api\V1\TeacherApplicationController;
 use App\Http\Controllers\Api\V1\TeacherController;
 use App\Http\Controllers\Api\V1\TeacherReviewController;
 use App\Http\Controllers\Api\V1\TrialBookingController;
@@ -36,6 +37,8 @@ Route::prefix('v1')
         // Student reviews publish straight to the teacher's page, so the
         // throttle and Turnstile on this group are load-bearing here.
         Route::post('/teachers/{slug}/reviews', [TeacherReviewController::class, 'store']);
+        // "Join us as a teacher" — lands in Site → Teacher applications.
+        Route::post('/teacher-applications', [TeacherApplicationController::class, 'store']);
     });
 
 // Tracking beacon for the public site. No auth and no Turnstile — it fires on

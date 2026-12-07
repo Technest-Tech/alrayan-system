@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, X, ChevronDown, Phone } from 'lucide-react'
+import { Menu, X, ChevronDown, Phone, GraduationCap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { mainNav, type NavItem } from '@/config/nav'
 import { whatsappLink } from '@/config/site'
@@ -26,7 +26,8 @@ export function Navbar() {
   const hasDarkHero =
     pathname === '/' ||
     pathname.startsWith('/our-teachers/') ||
-    pathname.startsWith('/courses/')
+    pathname.startsWith('/courses/') ||
+    pathname === '/join-us'
 
   useEffect(() => {
     let raf: number
@@ -114,9 +115,9 @@ export function Navbar() {
                  dark bar it would vanish (1.01:1). Use the cream variant there. */
               src={useLightText ? '/logo/azhary-light.png' : '/logo/azhary.png'}
               alt="Azhary"
-              width={512}
-              height={512}
-              priority
+              width={96}
+              height={96}
+              loading="eager"
               className="h-14 w-auto sm:h-16 md:h-20 lg:h-24"
             />
           </Link>
@@ -188,7 +189,7 @@ export function Navbar() {
           <div className="hidden lg:flex items-center gap-3">
             <LanguageSwitcher variant={useLightText ? 'light' : 'dark'} />
             <a
-              href={whatsappLink(t('common.waDefault'))}
+              href={whatsappLink()}
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
@@ -204,6 +205,23 @@ export function Navbar() {
               className={cn('w-px h-5 opacity-20', useLightText ? 'bg-white' : 'bg-primary')}
               aria-hidden="true"
             />
+            {/* Recruiting teachers — a quieter outline next to the gold trial CTA.
+                The short label keeps the bar on one line between lg and xl. */}
+            <Link
+              href={href('/join-us')}
+              aria-current={pathname === '/join-us' ? 'page' : undefined}
+              className={cn(
+                'flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition-colors',
+                useLightText
+                  ? 'border-white/25 text-white/90 hover:border-accent hover:text-accent'
+                  : 'border-primary/20 text-primary hover:border-secondary hover:text-secondary',
+                pathname === '/join-us' && 'border-accent text-accent',
+              )}
+            >
+              <GraduationCap className="size-4" aria-hidden="true" />
+              <span className="xl:hidden">{t('nav.joinUsShort')}</span>
+              <span className="hidden xl:inline">{t('nav.joinUs')}</span>
+            </Link>
             <LinkButton
               href={href('/contact')}
               size="sm"
@@ -246,8 +264,8 @@ export function Navbar() {
                     <Image
                       src="/logo/azhary.png"
                       alt="Azhary"
-                      width={512}
-                      height={512}
+                      width={96}
+                      height={96}
                       className="h-16 w-auto rounded-lg"
                     />
                   </Link>
@@ -285,13 +303,21 @@ export function Navbar() {
                     {t('nav.bookFreeTrial')}
                   </LinkButton>
                   <a
-                    href={whatsappLink(t('common.waDefault'))}
+                    href={whatsappLink()}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 w-full h-11 rounded-xl border border-border-soft text-sm font-medium text-primary hover:bg-cream transition-colors"
                   >
                     {t('nav.chatWhatsapp')}
                   </a>
+                  <Link
+                    href={href('/join-us')}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-center gap-2 w-full h-11 rounded-xl border border-border-soft text-sm font-medium text-primary hover:bg-cream transition-colors"
+                  >
+                    <GraduationCap className="size-4" aria-hidden="true" />
+                    {t('nav.joinUs')}
+                  </Link>
                 </div>
                 </div>
               </SheetContent>

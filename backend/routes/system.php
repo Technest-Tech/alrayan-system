@@ -126,6 +126,12 @@ Route::prefix('system')->name('system.')->group(function () {
             Route::patch('/site/reviews/{review}',          [\App\Http\Controllers\System\SiteTeacherController::class, 'updateReview'])->name('site.reviews.update');
             Route::delete('/site/reviews/{review}',         [\App\Http\Controllers\System\SiteTeacherController::class, 'destroyReview'])->name('site.reviews.destroy');
 
+            // "Join us as a teacher" applications from the public site
+            Route::get('/site/teacher-applications',                 [\App\Http\Controllers\System\TeacherApplicationController::class, 'index'])->name('site.teacher-applications.index');
+            Route::get('/site/teacher-applications/stats',           [\App\Http\Controllers\System\TeacherApplicationController::class, 'stats'])->name('site.teacher-applications.stats');
+            Route::patch('/site/teacher-applications/{application}', [\App\Http\Controllers\System\TeacherApplicationController::class, 'update'])->name('site.teacher-applications.update');
+            Route::delete('/site/teacher-applications/{application}',[\App\Http\Controllers\System\TeacherApplicationController::class, 'destroy'])->name('site.teacher-applications.destroy');
+
             // Site settings: public contact details + social links
             Route::get('/site/settings',  [\App\Http\Controllers\System\SiteSettingsController::class, 'show'])->name('site.settings.show');
             Route::put('/site/settings',  [\App\Http\Controllers\System\SiteSettingsController::class, 'update'])->name('site.settings.update');

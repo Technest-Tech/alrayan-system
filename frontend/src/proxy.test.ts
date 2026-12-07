@@ -29,32 +29,35 @@ describe('Egypt block', () => {
   })
 
   it('serves the site when the country is unknown', () => {
-    expect(visit('/').status).toBe(200)
+    expect(visit('/fr').status).toBe(200)
   })
 })
 
-describe('France redirect', () => {
-  it('sends a visitor in France to the French twin of the URL', () => {
-    const res = visit('/courses', { 'x-country-code': 'FR', 'accept-language': 'en-US' })
+describe('French by default', () => {
+  it('sends a first visit to the French twin of the URL, whatever the country or browser', () => {
+    const res = visit('/courses', { 'x-country-code': 'US', 'accept-language': 'en-US' })
     expect(res.status).toBe(307)
     expect(new URL(res.headers.get('location')!).pathname).toBe('/fr/courses')
     expect(res.cookies.get(LOCALE_COOKIE)?.value).toBe('fr')
   })
 
+  it('serves the French pages directly', () => {
+    expect(visit('/fr/courses').status).toBe(200)
+  })
+
   it('respects a visitor who picked English', () => {
-    const res = visit('/courses', { 'x-country-code': 'FR', cookie: `${LOCALE_COOKIE}=en` })
+    const res = visit('/courses', { cookie: `${LOCALE_COOKIE}=en` })
     expect(res.status).toBe(200)
     expect(res.headers.get('location')).toBeNull()
   })
 
   it('ignores the old cookie, which also held detected English', () => {
-    const res = visit('/courses', { 'x-country-code': 'FR', cookie: 'azhary.locale=en' })
-    expect(res.status).toBe(307)
+    expect(visit('/courses', { cookie: 'azhary.locale=en' }).status).toBe(307)
   })
 
-  it('does not store a detected English, so a later visit from France still redirects', () => {
-    const first = visit('/', { 'accept-language': 'en-US' })
-    expect(first.status).toBe(200)
-    expect(first.cookies.get(LOCALE_COOKIE)).toBeUndefined()
+  it('lets crawlers read the English page at its own URL', () => {
+    const res = visit('/courses', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('location')).toBeNull()
   })
 })

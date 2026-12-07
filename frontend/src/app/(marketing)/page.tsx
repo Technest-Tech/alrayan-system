@@ -9,6 +9,7 @@ import { StatsSection } from '@/components/home/StatsSection'
 import { CoursesGrid } from '@/components/home/CoursesGrid'
 import { TestimonialsMarquee } from '@/components/home/TestimonialsMarquee'
 import { TeachersSection } from '@/components/home/TeachersSection'
+import { ApproachSection } from '@/components/home/ApproachSection'
 import { CourseFinderQuest } from '@/components/home/CourseFinderQuest'
 import { MobileJourney } from '@/components/home/MobileJourney'
 import { TrustStrip } from '@/components/home/TrustStrip'
@@ -67,7 +68,7 @@ export default async function HomePage() {
       <StatsSection stats={stats} />
 
       {/* ── Testimonials (directly below stats) ── */}
-      <TestimonialsMarquee items={testimonials} locale={locale} />
+      {testimonials.length > 0 && <TestimonialsMarquee items={testimonials} locale={locale} />}
 
       {/* ── How It Works ── */}
       <section className="relative overflow-hidden bg-navy-soft py-12 sm:py-14" aria-labelledby="how-heading">
@@ -108,15 +109,18 @@ export default async function HomePage() {
           <MobileJourney locale={locale} />
           <div className="hidden justify-center md:flex">
             <Image
-              src="/images/contact-trial-steps.png"
+              src={locale === 'fr' ? '/images/contact-trial-steps-fr.webp' : '/images/contact-trial-steps.png'}
               alt={t('home.stepsAlt')}
-              width={900}
-              height={320}
+              width={1679}
+              height={937}
               className="w-full max-w-3xl h-auto rounded-2xl"
             />
           </div>
         </Container>
       </section>
+
+      {/* ── Our approach (teaching for French-speaking families) ── */}
+      <ApproachSection locale={locale} />
 
       {/* ── Teachers ── */}
       <TeachersSection />
@@ -170,7 +174,7 @@ export default async function HomePage() {
                 {homeContent.cta.ctaPrimary}
               </LinkButton>
               <a
-                href={whatsappLink(t('common.waDefault'))}
+                href={whatsappLink()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex h-14 w-full items-center justify-center gap-2.5 rounded-xl border border-white/30 px-7 font-medium text-white transition-colors hover:border-accent hover:text-accent sm:w-auto"

@@ -36,6 +36,7 @@ export const fr: Messages = {
     profitability: 'Rentabilité',
     siteTeachers:  'Professeurs du site',
     siteReviews:   'Avis',
+    siteApplications: 'Candidatures enseignants',
     siteTraffic:   'Trafic du site',
     siteSettings:  'Paramètres du site',
   },

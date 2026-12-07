@@ -95,16 +95,16 @@ class SiteAnalyticsEndpointsTest extends SystemTestCase
 
     public function test_treats_a_referral_from_our_own_domain_as_direct(): void
     {
-        config(['app.url' => 'https://zadacademiq.com']);
+        config(['app.url' => 'https://azharyfr.com']);
 
-        $this->visit(['referrer_host' => 'zadacademiq.com']);
+        $this->visit(['referrer_host' => 'azharyfr.com']);
         $this->visit(['referrer_host' => null]);
 
         $sources = collect($this->asAdmin()->getJson('/api/system/site/analytics')->json('data.sources'))
             ->pluck('pageviews', 'label');
 
         $this->assertSame(2, $sources['Direct']);
-        $this->assertArrayNotHasKey('zadacademiq.com', $sources->all());
+        $this->assertArrayNotHasKey('azharyfr.com', $sources->all());
     }
 
     public function test_labels_missing_countries_as_unknown(): void

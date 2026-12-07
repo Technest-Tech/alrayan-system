@@ -87,11 +87,11 @@ export default async function FaqPage() {
             <h2 className="heading-xl font-display text-white mb-4">{cta.heading}</h2>
             <p className="text-white/70 text-lg mb-10">{cta.subheading}</p>
             <div className="flex flex-wrap justify-center gap-4">
-              <LinkButton href="/contact" size="lg" variant="gold">
+              <LinkButton href={localizedHref('/contact', locale)} size="lg" variant="gold">
                 {cta.ctaPrimary}
               </LinkButton>
               <a
-                href={whatsappLink(t('common.waDefault'))}
+                href={whatsappLink()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2.5 h-14 px-7 rounded-xl border border-white/30 text-white font-medium hover:border-accent hover:text-accent transition-colors"

@@ -15,7 +15,7 @@ export function WhatsAppButton() {
 
   return (
     <a
-      href={whatsappLink(t('common.waDefault'))}
+      href={whatsappLink()}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={t('common.whatsappButtonAria')}

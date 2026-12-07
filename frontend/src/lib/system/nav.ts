@@ -3,7 +3,7 @@ import {
   Award, DollarSign, Wallet, BarChart3, TrendingUp,
   Bell, Settings, ScrollText, UserCheck, CreditCard, ListChecks,
   GraduationCap, Globe, MessageSquare, ClipboardCheck,
-  BadgeDollarSign, Banknote, ChartNoAxesCombined, Landmark, Receipt, Star,
+  BadgeDollarSign, Banknote, ChartNoAxesCombined, Landmark, Receipt, Star, UserPlus,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -52,6 +52,7 @@ export const SYSTEM_NAV: readonly NavSection[] = [
     items: [
       { label: 'nav.siteTeachers',  href: '/site/teachers',  icon: Globe,      perm: 'site.manage' },
       { label: 'nav.siteReviews',   href: '/site/reviews',   icon: Star,       perm: 'site.manage' },
+      { label: 'nav.siteApplications', href: '/site/applications', icon: UserPlus, perm: 'site.manage' },
       { label: 'nav.siteTraffic',   href: '/site/analytics', icon: BarChart3,  perm: 'site.view_analytics' },
       { label: 'nav.siteSettings',  href: '/site/settings',  icon: Settings,   perm: 'site.manage' },
     ],
