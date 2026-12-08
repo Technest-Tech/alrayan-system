@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\System\Lead;
 
+use App\Support\System\LeadPaymentMethods;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateLeadRequest extends FormRequest
 {
@@ -31,7 +33,11 @@ class UpdateLeadRequest extends FormRequest
             'package_hours'          => 'sometimes|nullable|integer|min:1',
             'subscription_price'     => 'sometimes|nullable|numeric|min:0',
             'currency'               => 'sometimes|nullable|string|size:3',
-            'payment_method'         => 'sometimes|nullable|in:none,card,cash,bank_transfer',
+            // One of the methods configured in Settings. A lead keeps the method it was saved
+            // with even after that method is removed from the list, so it can still be re-saved.
+            'payment_method'         => ['sometimes', 'nullable', 'string', Rule::in(array_filter([
+                ...LeadPaymentMethods::ids(), LeadPaymentMethods::NONE, $this->route('lead')?->payment_method,
+            ]))],
             'notes'                  => 'sometimes|nullable|string|max:5000',
             'rejection_reason'       => 'sometimes|nullable|in:price,schedule,not_interested,no_response,other',
             'lost_reason'            => 'sometimes|nullable|in:price,schedule,teacher,no_response,personal,quality,other',

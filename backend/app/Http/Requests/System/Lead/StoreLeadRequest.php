@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\System\Lead;
 
+use App\Support\System\LeadPaymentMethods;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreLeadRequest extends FormRequest
 {
@@ -28,7 +30,8 @@ class StoreLeadRequest extends FormRequest
             'package_hours'          => 'nullable|integer|min:1',
             'subscription_price'     => 'nullable|numeric|min:0',
             'currency'               => 'nullable|string|size:3',
-            'payment_method'         => 'nullable|in:none,card,cash,bank_transfer',
+            // One of the methods configured in Settings (Settings → Payment methods).
+            'payment_method'         => ['nullable', 'string', Rule::in([...LeadPaymentMethods::ids(), LeadPaymentMethods::NONE])],
             'notes'                  => 'nullable|string|max:5000',
             'rejection_reason'       => 'nullable|in:price,schedule,not_interested,no_response,other',
             'is_family_lead'         => 'nullable|boolean',

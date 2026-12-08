@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { X, Pencil, Globe, Users, Camera, Play, MessageCircle, Music, CircleHelp, Phone, Mail, Tag, Clock, CheckCircle2, PlusCircle, RefreshCw, MapPin, Package, Calendar } from 'lucide-react'
 import { useLead } from '@/hooks/system/useLeads'
+import { usePaymentMethods } from '@/hooks/system/usePaymentMethods'
 import type { LeadStatus, LeadPriority, LeadActivity } from '@/types/system/lead'
 import { useI18n } from '@/lib/system/i18n'
 import type { IconComponent } from '@/types/icon'
@@ -197,6 +198,7 @@ interface Props {
 export function LeadDetailPanel({ leadId, onClose, onEdit }: Props) {
   const { t } = useI18n()
   const { data: lead, isLoading } = useLead(leadId)
+  const { data: paymentMethods } = usePaymentMethods()
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
@@ -216,6 +218,9 @@ export function LeadDetailPanel({ leadId, onClose, onEdit }: Props) {
   const payloadPhones = (lead?.payload as Record<string, unknown> | null)?.phones as Array<{ value: string; primary: boolean }> | undefined
   const payloadEmails = (lead?.payload as Record<string, unknown> | null)?.emails as Array<{ value: string; primary: boolean }> | undefined
   const customPaymentMethod = (lead?.payload as Record<string, unknown> | null)?.custom_payment_method as string | undefined
+  // Leads store the method's id; its name lives in Settings → Payment methods.
+  const paymentMethodName = paymentMethods?.find(m => m.id === lead?.payment_method)?.name
+    ?? lead?.payment_method?.replace(/_/g, ' ')
 
   return (
     <>
@@ -452,7 +457,7 @@ export function LeadDetailPanel({ leadId, onClose, onEdit }: Props) {
                     <DetailRow
                       icon={Tag}
                       label={t('leads.fieldPaymentMethod')}
-                      value={customPaymentMethod ?? lead.payment_method!.replace('_', ' ')}
+                      value={customPaymentMethod ?? paymentMethodName ?? ''}
                       accent="rgb(101 56 182)"
                     />
                   )}

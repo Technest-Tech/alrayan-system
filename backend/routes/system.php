@@ -4,6 +4,7 @@ use App\Http\Controllers\System\AccountingController;
 use App\Http\Controllers\System\AcademyInfoController;
 use App\Http\Controllers\System\AnalyticsController;
 use App\Http\Controllers\System\SectionsController;
+use App\Http\Controllers\System\PaymentMethodsController;
 use App\Http\Controllers\System\AuditLogController;
 use App\Http\Controllers\System\AuthController;
 use App\Http\Controllers\System\BackupsController;
@@ -660,11 +661,16 @@ Route::prefix('system')->name('system.')->group(function () {
             Route::post('/settings/academy/logo',    [AcademyInfoController::class, 'uploadLogo'])->name('settings.academy.logo');
         });
 
-        // Settings — Lead sections
-        Route::middleware('system.can:settings.view')
+        // Settings — Lead sections and payment methods. Reading them is part of filling in a lead
+        // (the lead form's dropdowns), so anyone who works with leads can; editing stays in Settings.
+        Route::middleware('system.can:leads.view')
             ->get('/settings/sections', [SectionsController::class, 'show'])->name('settings.sections');
         Route::middleware('system.can:settings.edit')
             ->put('/settings/sections', [SectionsController::class, 'update'])->name('settings.sections.update');
+        Route::middleware('system.can:leads.view')
+            ->get('/settings/payment-methods', [PaymentMethodsController::class, 'show'])->name('settings.payment-methods');
+        Route::middleware('system.can:settings.edit')
+            ->put('/settings/payment-methods', [PaymentMethodsController::class, 'update'])->name('settings.payment-methods.update');
 
         // Settings — FX rates
         Route::middleware('system.can:settings.view')

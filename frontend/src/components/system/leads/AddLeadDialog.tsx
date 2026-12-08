@@ -8,6 +8,8 @@ import { MultiSelect } from '@/components/system/primitives/MultiSelect'
 import { useCourses } from '@/hooks/system/useCourses'
 import { useTeachers } from '@/hooks/system/useTeachers'
 import { useSections } from '@/hooks/system/useSections'
+import { usePaymentMethods } from '@/hooks/system/usePaymentMethods'
+import { defaultSectionIds } from '@/lib/system/leadDefaults'
 import { useUsers } from '@/hooks/system/useUsers'
 import { ApiError } from '@/lib/system/api'
 import { useI18n } from '@/lib/system/i18n'
@@ -115,14 +117,6 @@ const GENDER_OPTIONS: { value: string; key: string }[] = [
 const CURRENCY_OPTIONS: { value: string; label: string }[] = [
   'EUR', 'USD', 'GBP', 'SAR', 'AED', 'MAD', 'OMR', 'QAR', 'KWD', 'BHD'
 ].map(c => ({ value: c, label: c }))
-
-const PAYMENT_OPTIONS: { value: string; key: string }[] = [
-  { value: 'none',          key: 'leads.paymentNone' },
-  { value: 'card',          key: 'leads.paymentCard' },
-  { value: 'cash',          key: 'leads.paymentCash' },
-  { value: 'bank_transfer', key: 'leads.paymentBankTransfer' },
-  { value: '__custom__',    key: 'leads.paymentCustom' },
-]
 
 const REJECTION_OPTIONS: { value: string; key: string }[] = [
   { value: 'price',          key: 'leads.lostReasonPrice' },
@@ -449,6 +443,7 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
   const { data: coursesData } = useCourses()
   const { data: teachersData } = useTeachers({ per_page: 200 } as Parameters<typeof useTeachers>[0])
   const { data: sectionsData } = useSections()
+  const { data: paymentMethodsData } = usePaymentMethods()
   const { data: usersData } = useUsers()
   const courses  = coursesData ?? []
   const teachers = teachersData?.data ?? []
@@ -520,9 +515,15 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
     })
   }, [lead, open, initialStatus])
 
+  /* A new lead starts in the French section (Settings → Sections), which nearly every lead is for.
+     Derived rather than written into the form, so it still applies when the sections list arrives
+     after the dialog opened. Once the field is touched — even emptied — the user's choice stands. */
+  const [sectionsTouched, setSectionsTouched] = useState(false)
+  const sections = !lead && !sectionsTouched ? defaultSectionIds(sectionsData ?? []) : form.sections
+
   function set<K extends keyof FormState>(k: K, v: FormState[K]) { setForm(p => ({ ...p, [k]: v })) }
   function setEnr<K extends keyof EnrollmentState>(k: K, v: EnrollmentState[K]) { setEnrollment(p => ({ ...p, [k]: v })) }
-  function reset() { setForm(EMPTY); setEmails([]); setPhones([]); setEnrollment(EMPTY_ENROLLMENT) }
+  function reset() { setForm(EMPTY); setEmails([]); setPhones([]); setEnrollment(EMPTY_ENROLLMENT); setSectionsTouched(false) }
 
   const courseOptions: SelectOption[] = courses.map((c: { id: number; name: string }) => ({ value: String(c.id), label: c.name }))
   const teacherOptions: SelectOption[] = teachers.map((tc: { id: number; name: string | null }) => ({ value: String(tc.id), label: tc.name ?? t('leads.teacherFallback', { id: String(tc.id) }) }))
@@ -535,7 +536,17 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
   const sourceOptions     = loc(SOURCE_OPTIONS)
   const priorityOptions   = loc(PRIORITY_OPTIONS)
   const genderOptions     = loc(GENDER_OPTIONS)
-  const paymentOptions    = loc(PAYMENT_OPTIONS)
+  // The methods configured in Settings → Payment methods, between "None" and a free-text "Other".
+  // A lead saved with a method that has since been removed from the list keeps showing it.
+  const configuredMethods = paymentMethodsData ?? []
+  const orphanMethod = !['none', '__custom__', ''].includes(form.payment_method)
+    && !configuredMethods.some(m => m.id === form.payment_method)
+  const paymentOptions: SelectOption[] = [
+    { value: 'none', label: t('leads.paymentNone') },
+    ...configuredMethods.map(m => ({ value: m.id, label: m.name })),
+    ...(orphanMethod ? [{ value: form.payment_method, label: form.payment_method.replace(/_/g, ' ') }] : []),
+    { value: '__custom__', label: t('leads.paymentCustom') },
+  ]
   const rejectionOptions  = loc(REJECTION_OPTIONS)
 
   async function handleSubmit(e: React.FormEvent) {
@@ -568,7 +579,7 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
       payload: {
         emails: emails.filter(e => e.value),
         phones: phones.filter(p => p.value),
-        sections: form.sections,
+        sections,
         parent_mode: form.parent_mode,
         next_followup: form.next_followup || null,
         custom_payment_method:
@@ -719,7 +730,7 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
                     </Field>
                   </div>
                   <Field label={t('leads.fieldSections')}>
-                    <MultiSelect value={form.sections} onChange={v => set('sections', v)} options={sectionOptions} placeholder={t('leads.sectionsPlaceholder')} />
+                    <MultiSelect value={sections} onChange={v => { set('sections', v); setSectionsTouched(true) }} options={sectionOptions} placeholder={t('leads.sectionsPlaceholder')} />
                   </Field>
                 </div>
               </SectionCard>
