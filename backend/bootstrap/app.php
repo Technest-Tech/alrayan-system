@@ -18,6 +18,15 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Trust the nginx on this machine, and only it. Where the API runs behind
+        // nginx as `artisan serve` (Azhary), every request reaches Laravel as
+        // plain http from 127.0.0.1; trusting the local proxy makes the scheme
+        // and client IP come from its X-Forwarded-* headers, so uploads get
+        // https URLs and rate limits count each visitor rather than one shared
+        // address. Under PHP-FPM (Zad) requests don't come from 127.0.0.1, so
+        // nothing changes there.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
         // Handle CORS for all requests
         $middleware->append(HandleCors::class);
 
