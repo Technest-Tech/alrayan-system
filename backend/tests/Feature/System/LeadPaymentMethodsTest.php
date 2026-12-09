@@ -58,7 +58,7 @@ class LeadPaymentMethodsTest extends SystemTestCase
         $ids = array_column($this->save([['name' => 'Sp Fatima FR'], ['name' => 'Sp Fatima Fr'], ['name' => 'None']])
             ->assertOk()->json('data'), 'id');
 
-        $this->assertSame(['sp_fatima_fr', 'sp_fatima_fr_2', 'method_none'], $ids);
+        $this->assertSame(['sp_fatima_fr', 'sp_fatima_fr_2', 'custom_none'], $ids);
     }
 
     public function test_a_lead_takes_a_configured_method_and_refuses_one_that_is_not_on_the_list(): void

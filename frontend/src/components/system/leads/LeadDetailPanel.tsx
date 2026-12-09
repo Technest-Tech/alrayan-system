@@ -3,7 +3,8 @@ import { useEffect } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { X, Pencil, Globe, Users, Camera, Play, MessageCircle, Music, CircleHelp, Phone, Mail, Tag, Clock, CheckCircle2, PlusCircle, RefreshCw, MapPin, Package, Calendar } from 'lucide-react'
 import { useLead } from '@/hooks/system/useLeads'
-import { usePaymentMethods } from '@/hooks/system/usePaymentMethods'
+import { useLeadSources, usePaymentMethods } from '@/hooks/system/useLeadOptions'
+import { sourceName } from '@/lib/system/leadSources'
 import type { LeadStatus, LeadPriority, LeadActivity } from '@/types/system/lead'
 import { useI18n } from '@/lib/system/i18n'
 import type { IconComponent } from '@/types/icon'
@@ -21,15 +22,6 @@ const PRIORITY_LABEL_KEYS: Record<string, string> = {
   high:   'leads.priorityHigh',
   medium: 'leads.priorityMedium',
   low:    'leads.priorityLow',
-}
-const SOURCE_LABEL_KEYS: Record<string, string> = {
-  google_ads:       'leads.sourceGoogleAds',
-  facebook_ads:     'leads.sourceFacebookAds',
-  instagram_ads:    'leads.sourceInstagramShort',
-  whatsapp_direct:  'leads.sourceWhatsappDirect',
-  student_referral: 'leads.sourceReferral',
-  website_form:     'leads.sourceWebsiteForm',
-  manual_entry:     'leads.sourceManual',
 }
 const PLATFORM_LABEL_KEYS: Record<string, string> = {
   website:   'leads.platformWebsite',
@@ -199,6 +191,7 @@ export function LeadDetailPanel({ leadId, onClose, onEdit }: Props) {
   const { t } = useI18n()
   const { data: lead, isLoading } = useLead(leadId)
   const { data: paymentMethods } = usePaymentMethods()
+  const { data: sources } = useLeadSources()
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
@@ -335,7 +328,7 @@ export function LeadDetailPanel({ leadId, onClose, onEdit }: Props) {
                 )}
                 {lead.source && (
                   <span className="text-[10px] font-medium px-2 py-0.5 rounded-md" style={{ background: 'rgba(201,162,75,0.15)', color: 'rgba(201,162,75,0.9)' }}>
-                    {lead.source_detail ?? (SOURCE_LABEL_KEYS[lead.source] ? t(SOURCE_LABEL_KEYS[lead.source]) : lead.source)}
+                    {lead.source_detail ?? sourceName(lead.source, sources, t)}
                   </span>
                 )}
               </div>
@@ -420,7 +413,7 @@ export function LeadDetailPanel({ leadId, onClose, onEdit }: Props) {
                   <DetailRow
                     icon={Tag}
                     label={t('leads.fieldSource')}
-                    value={lead.source_detail ?? (SOURCE_LABEL_KEYS[lead.source] ? t(SOURCE_LABEL_KEYS[lead.source]) : lead.source)}
+                    value={lead.source_detail ?? sourceName(lead.source, sources, t)}
                     accent="rgb(154 113 23)"
                   />
                 )}

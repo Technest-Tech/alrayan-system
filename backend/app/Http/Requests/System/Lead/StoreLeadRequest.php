@@ -3,6 +3,7 @@
 namespace App\Http\Requests\System\Lead;
 
 use App\Support\System\LeadPaymentMethods;
+use App\Support\System\LeadSources;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -21,7 +22,8 @@ class StoreLeadRequest extends FormRequest
             'country'                => 'nullable|string|size:2',
             'city'                   => 'nullable|string|max:100',
             'course_interest_id'     => 'nullable|exists:courses,id',
-            'source'                 => 'nullable|in:google_ads,facebook_ads,instagram_ads,whatsapp_direct,student_referral,website_form,manual_entry',
+            // One of the sources configured in Settings (Settings → Sources).
+            'source'                 => ['nullable', 'string', Rule::in(LeadSources::allowedIds())],
             'source_detail'          => 'nullable|string|max:200',
             'platform'               => 'nullable|in:website,facebook,instagram,youtube,whatsapp,tiktok,other',
             'platform_url'           => 'nullable|url|max:500',

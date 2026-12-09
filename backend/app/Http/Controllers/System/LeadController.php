@@ -80,7 +80,7 @@ class LeadController extends Controller
         $convert = $data['convert'] ?? null;
         unset($data['convert']);
 
-        // The form lets Source stay blank, but sys_leads.source is a NOT NULL enum.
+        // The form lets Source stay blank, but sys_leads.source is NOT NULL.
         $data['source'] ??= 'manual_entry';
 
         $lead = DB::transaction(function () use ($data, $teacherId, $convert, $request) {

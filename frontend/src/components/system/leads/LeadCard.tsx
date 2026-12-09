@@ -3,21 +3,12 @@ import type { Lead } from '@/types/system/lead'
 import { formatDistanceToNow } from 'date-fns'
 import { Globe, Users, Camera, Play, MessageCircle, Music, CircleHelp, Phone, Pencil, Trash2 } from 'lucide-react'
 import { useI18n } from '@/lib/system/i18n'
+import { useLeadSources } from '@/hooks/system/useLeadOptions'
+import { sourceName } from '@/lib/system/leadSources'
 import type { IconComponent } from '@/types/icon'
 
 /* ── Islamic 8-point star ───────────────────────── */
 const STAR = 'M50,5 L57.65,31.52 L81.82,18.18 L68.48,42.35 L95,50 L68.48,57.65 L81.82,81.82 L57.65,68.48 L50,95 L42.35,68.48 L18.18,81.82 L31.52,57.65 L5,50 L31.52,42.35 L18.18,18.18 L42.35,31.52 Z'
-
-/* ── Source badge styling ───────────────────────── */
-const SOURCE_LABEL_KEYS: Record<string, string> = {
-  google_ads:       'leads.sourceGoogleAds',
-  facebook_ads:     'leads.sourceFacebookAds',
-  instagram_ads:    'leads.sourceInstagramShort',
-  whatsapp_direct:  'leads.sourceWhatsappDirect',
-  student_referral: 'leads.sourceReferral',
-  website_form:     'leads.sourceWebsiteForm',
-  manual_entry:     'leads.sourceManual',
-}
 
 const PLATFORM_LABEL_KEYS: Record<string, string> = {
   website:   'leads.platformWebsite',
@@ -29,6 +20,8 @@ const PLATFORM_LABEL_KEYS: Record<string, string> = {
   other:     'leads.platformOther',
 }
 
+/* ── Source badge styling ─────────────────────────
+   The built-in sources keep their colours; one the academy added in Settings gets the neutral one. */
 const SOURCE_COLORS: Record<string, { bg: string; color: string }> = {
   google_ads:       { bg: 'rgba(30,90,171,0.10)',   color: 'rgb(30 90 171)' },
   facebook_ads:     { bg: 'rgba(30,90,171,0.10)',   color: 'rgb(30 90 171)' },
@@ -87,10 +80,11 @@ export function LeadCard({ lead, dragging, onClick, onEdit, onDelete }: LeadCard
   const { t }        = useI18n()
   const av           = avatarStyle(lead.name)
   const srcStyle     = SOURCE_COLORS[lead.source ?? ''] ?? SOURCE_COLORS.manual_entry
+  const { data: sources } = useLeadSources()
   const srcLabel     = lead.source_detail
     ? lead.source_detail
     : lead.source
-    ? (SOURCE_LABEL_KEYS[lead.source] ? t(SOURCE_LABEL_KEYS[lead.source]) : lead.source)
+    ? sourceName(lead.source, sources, t)
     : t('leads.sourceManual')
   const PlatformIcon = lead.platform ? (PLATFORM_ICONS[lead.platform] ?? Globe) : null
   const platformColor = lead.platform ? (PLATFORM_COLORS[lead.platform] ?? 'rgb(90 100 112)') : 'rgb(90 100 112)'

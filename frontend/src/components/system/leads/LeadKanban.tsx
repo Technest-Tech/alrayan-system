@@ -8,6 +8,8 @@ import { LeadDetailPanel } from './LeadDetailPanel'
 import { AddLeadDialog } from './AddLeadDialog'
 import { useDeleteLead } from '@/hooks/system/useLeads'
 import { useUsers } from '@/hooks/system/useUsers'
+import { useLeadSources } from '@/hooks/system/useLeadOptions'
+import { sourceChoices } from '@/lib/system/leadSources'
 import { api } from '@/lib/system/api'
 import { useI18n } from '@/lib/system/i18n'
 import { Search, X, ChevronDown } from 'lucide-react'
@@ -55,17 +57,6 @@ const PLATFORM_OPTIONS = [
   { value: 'whatsapp',  key: 'leads.platformWhatsapp' },
   { value: 'tiktok',    key: 'leads.platformTiktok' },
   { value: 'other',     key: 'leads.platformOther' },
-]
-
-const SOURCE_OPTIONS = [
-  { value: '', key: 'leads.filterAllSources' },
-  { value: 'google_ads',       key: 'leads.sourceGoogleAds' },
-  { value: 'facebook_ads',     key: 'leads.sourceFacebookAds' },
-  { value: 'instagram_ads',    key: 'leads.sourceInstagramShort' },
-  { value: 'whatsapp_direct',  key: 'leads.sourceWhatsappDirect' },
-  { value: 'student_referral', key: 'leads.sourceReferral' },
-  { value: 'website_form',     key: 'leads.sourceWebsiteForm' },
-  { value: 'manual_entry',     key: 'leads.sourceManual' },
 ]
 
 const PRIORITY_OPTIONS = [
@@ -125,6 +116,12 @@ interface Props {
 
 export function LeadKanban({ leads, isLoading, filters, onFiltersChange }: Props) {
   const { t } = useI18n()
+  // Filter by any source configured in Settings → Sources.
+  const { data: sources } = useLeadSources()
+  const sourceOptions = [
+    { value: '', key: 'leads.filterAllSources' },
+    ...sourceChoices(sources, t, filters.source),
+  ]
   const qc = useQueryClient()
   const { data: usersData } = useUsers()
   const [dragLeadId,     setDragLeadId]     = useState<number | null>(null)
@@ -253,7 +250,7 @@ export function LeadKanban({ leads, isLoading, filters, onFiltersChange }: Props
 
             <FilterSelect value={filters.status    ?? ''} options={STATUS_OPTIONS}    onChange={v => onFiltersChange({ ...filters, status: v })} />
             <FilterSelect value={filters.platform   ?? ''} options={PLATFORM_OPTIONS}   onChange={v => onFiltersChange({ ...filters, platform: v })} />
-            <FilterSelect value={filters.source     ?? ''} options={SOURCE_OPTIONS}     onChange={v => onFiltersChange({ ...filters, source: v })} />
+            <FilterSelect value={filters.source     ?? ''} options={sourceOptions}     onChange={v => onFiltersChange({ ...filters, source: v })} />
             <FilterSelect value={filters.priority   ?? ''} options={PRIORITY_OPTIONS}   onChange={v => onFiltersChange({ ...filters, priority: v })} />
             <FilterSelect value={filters.assigned_supervisor_id ?? ''} options={supervisorOptions} onChange={v => onFiltersChange({ ...filters, assigned_supervisor_id: v })} />
           </div>

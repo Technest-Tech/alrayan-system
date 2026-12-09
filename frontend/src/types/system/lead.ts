@@ -7,14 +7,8 @@ export type LeadStatus =
   | 'not_interested'
   | 'lost'
 
-export type LeadSource =
-  | 'google_ads'
-  | 'facebook_ads'
-  | 'instagram_ads'
-  | 'whatsapp_direct'
-  | 'student_referral'
-  | 'website_form'
-  | 'manual_entry'
+/** The id of a source configured in Settings → Sources (see lib/system/leadSources). */
+export type LeadSource = string
 
 export type LeadPlatform =
   | 'website'
@@ -145,16 +139,6 @@ export const LEAD_PRIORITY_LABELS: Record<LeadPriority, string> = {
   low:    'Low',
   medium: 'Medium',
   high:   'High',
-}
-
-export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
-  google_ads:       'Google Ads',
-  facebook_ads:     'Facebook Ads',
-  instagram_ads:    'Instagram',
-  whatsapp_direct:  'WhatsApp',
-  student_referral: 'Referral',
-  website_form:     'Website Form',
-  manual_entry:     'Manual',
 }
 
 export const LEAD_PLATFORM_LABELS: Record<LeadPlatform, string> = {

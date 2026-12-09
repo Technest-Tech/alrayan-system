@@ -8,13 +8,14 @@ import { MultiSelect } from '@/components/system/primitives/MultiSelect'
 import { useCourses } from '@/hooks/system/useCourses'
 import { useTeachers } from '@/hooks/system/useTeachers'
 import { useSections } from '@/hooks/system/useSections'
-import { usePaymentMethods } from '@/hooks/system/usePaymentMethods'
+import { useLeadSources, usePaymentMethods } from '@/hooks/system/useLeadOptions'
 import { defaultSectionIds } from '@/lib/system/leadDefaults'
+import { sourceChoices } from '@/lib/system/leadSources'
 import { useUsers } from '@/hooks/system/useUsers'
 import { ApiError } from '@/lib/system/api'
 import { useI18n } from '@/lib/system/i18n'
 import { useSubmissionKey } from '@/lib/system/submission-key'
-import type { Lead, LeadStatus, LeadPriority, LeadPlatform, LeadSource } from '@/types/system/lead'
+import type { Lead, LeadStatus, LeadPriority, LeadPlatform } from '@/types/system/lead'
 
 /* ── Design tokens (create-lesson form style) ───── */
 const BORDER   = 'rgb(var(--border-default,229 233 240))'
@@ -89,17 +90,6 @@ const PLATFORM_OPTIONS: { value: string; key: string }[] = [
   { value: 'whatsapp',  key: 'leads.platformWhatsapp' },
   { value: 'tiktok',    key: 'leads.platformTiktok' },
   { value: 'other',     key: 'leads.platformOther' },
-]
-
-const SOURCE_OPTIONS: { value: string; key: string }[] = [
-  { value: 'google_ads',       key: 'leads.sourceGoogleAds' },
-  { value: 'facebook_ads',     key: 'leads.sourceFacebookAds' },
-  { value: 'instagram_ads',    key: 'leads.sourceInstagramShort' },
-  { value: 'whatsapp_direct',  key: 'leads.sourceWhatsappDirect' },
-  { value: 'student_referral', key: 'leads.sourceStudentReferral' },
-  { value: 'website_form',     key: 'leads.sourceWebsiteForm' },
-  { value: 'manual_entry',     key: 'leads.sourceManualEntry' },
-  { value: '__custom__',       key: 'leads.sourceCustom' },
 ]
 
 const PRIORITY_OPTIONS: { value: string; key: string }[] = [
@@ -444,6 +434,7 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
   const { data: teachersData } = useTeachers({ per_page: 200 } as Parameters<typeof useTeachers>[0])
   const { data: sectionsData } = useSections()
   const { data: paymentMethodsData } = usePaymentMethods()
+  const { data: sourcesData } = useLeadSources()
   const { data: usersData } = useUsers()
   const courses  = coursesData ?? []
   const teachers = teachersData?.data ?? []
@@ -533,7 +524,12 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
   const statusOptionsAdd  = loc(STATUS_OPTIONS_ADD)
   const statusOptionsEdit = loc(STATUS_OPTIONS_EDIT)
   const platformOptions   = loc(PLATFORM_OPTIONS)
-  const sourceOptions     = loc(SOURCE_OPTIONS)
+  // The sources configured in Settings → Sources, then a free-text "Other". A lead whose source
+  // has since been removed from the list keeps it on offer, so saving it again doesn't clear it.
+  const sourceOptions: SelectOption[] = [
+    ...sourceChoices(sourcesData, t, lead?.source),
+    { value: '__custom__', label: t('leads.sourceCustom') },
+  ]
   const priorityOptions   = loc(PRIORITY_OPTIONS)
   const genderOptions     = loc(GENDER_OPTIONS)
   // The methods configured in Settings → Payment methods, between "None" and a free-text "Other".
@@ -563,7 +559,7 @@ export function AddLeadDialog({ open, onOpenChange, lead, initialStatus }: AddLe
       platform: orNull(form.platform as LeadPlatform),
       platform_url: orNull(form.platform_url),
       // Custom labels use the existing source_detail field while retaining a valid source enum.
-      source: form.source === '__custom__' ? 'manual_entry' : (form.source as LeadSource) || undefined,
+      source: form.source === '__custom__' ? 'manual_entry' : form.source || undefined,
       source_detail: orNull(form.source_detail.trim()),
       package_hours: form.package_hours ? Number(form.package_hours) : null,
       subscription_price: form.subscription_price ? Number(form.subscription_price) : null,

@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLeadAnalytics } from '@/hooks/system/useLeads'
+import { useLeadSources } from '@/hooks/system/useLeadOptions'
+import { sourceName } from '@/lib/system/leadSources'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar, Cell, PieChart, Pie, Legend,
@@ -100,20 +102,6 @@ const STATUS_OPTIONS = [
   { value: 'not_interested', key: 'leads.statusNotInterested' },
   { value: 'lost', key: 'leads.statusLost' },
 ]
-const SOURCE_OPTIONS = [
-  { value: '', key: 'leads.filterAllSources' },
-  { value: 'google_ads', key: 'leads.sourceGoogleAds' },
-  { value: 'facebook_ads', key: 'leads.sourceFacebookAds' },
-  { value: 'instagram_ads', key: 'leads.sourceInstagramShort' },
-  { value: 'whatsapp_direct', key: 'leads.platformWhatsapp' },
-  { value: 'student_referral', key: 'leads.sourceStudentReferral' },
-  { value: 'teacher_referral', key: 'leads.sourceTeacherReferral' },
-  { value: 'website_form', key: 'leads.sourceWebsiteForm' },
-  { value: 'superprof', key: 'leads.sourceSuperprof' },
-  { value: 'leboncoin', key: 'leads.sourceLeboncoin' },
-  { value: 'walk_in', key: 'leads.sourceWalkIn' },
-  { value: 'other', key: 'leads.sourceOther' },
-]
 const PRIORITY_OPTIONS = [
   { value: '', key: 'leads.filterAllPriorities' },
   { value: 'high', key: 'leads.priorityHigh' },
@@ -193,6 +181,7 @@ export default function LeadStatisticsPage() {
   const to   = toCustom   || PRESETS[preset].to
 
   const { data, isLoading, isFetching } = useLeadAnalytics(from, to)
+  const { data: sources } = useLeadSources()
 
   /* ── donut data ── */
   const donutData = data
@@ -212,7 +201,7 @@ export default function LeadStatisticsPage() {
   const sourceData = data
     ? [...data.by_source]
         .sort((a, b) => b.total - a.total)
-        .map(s => ({ source: s.source.replace(/_/g, ' '), total: s.total }))
+        .map(s => ({ source: sourceName(s.source, sources, t), total: s.total }))
     : []
 
   /* ── supervisor bar data ── */
@@ -308,7 +297,7 @@ export default function LeadStatisticsPage() {
           </div>
           <NativeSelect value="" onChange={() => {}} options={STATUS_OPTIONS} />
           <NativeSelect value="" onChange={() => {}} options={[{ value: '', key: 'leads.filterAllPlatforms' }]} />
-          <NativeSelect value="" onChange={() => {}} options={SOURCE_OPTIONS} />
+          <NativeSelect value="" onChange={() => {}} options={[{ value: '', key: 'leads.filterAllSources' }]} />
           <NativeSelect value="" onChange={() => {}} options={PRIORITY_OPTIONS} />
           <NativeSelect value="" onChange={() => {}} options={[{ value: '', key: 'leads.filterAllAssignees' }]} />
         </div>
