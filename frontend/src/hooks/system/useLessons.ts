@@ -2,6 +2,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type Paginated } from '@/lib/system/api'
 import { invalidatePackageDerived } from '@/lib/system/packageCache'
+import { browserTimezone } from '@/lib/system/localDate'
 import type {
   Lesson,
   CalendarDay,
@@ -25,6 +26,7 @@ export function useCalendarFeed({ teacherId, studentIds, start, end }: CalendarF
   const params = new URLSearchParams()
   params.set('start', start)
   params.set('end', end)
+  params.set('timezone', browserTimezone())
   if (teacherId) params.set('teacher_id', String(teacherId))
   if (studentIds?.length) {
     studentIds.forEach(id => params.append('student_id[]', String(id)))
@@ -60,6 +62,8 @@ export function useLessons(filters: LessonFilters = {}, options: { enabled?: boo
     if (v !== undefined && v !== '') params.set(k, String(v))
   })
   student_ids?.forEach(id => params.append('student_id[]', String(id)))
+  // `from`/`to` are days on the user's calendar.
+  if (filters.from || filters.to) params.set('timezone', browserTimezone())
 
   return useQuery({
     queryKey: ['system', 'lessons', filters],

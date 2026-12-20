@@ -23,6 +23,7 @@ import type { Lesson, LessonStatus, LessonSchedule } from '@/types/system/lesson
 import {
   STATUS_PILL, STATUS_LABEL, LESSON_STATUSES, lessonBlockStyle, displaySessionHours, isScheduleOccurrence,
 } from '@/lib/system/lessonStatus'
+import { localDateKey, localMonthKey } from '@/lib/system/localDate'
 import { useI18n } from '@/lib/system/i18n'
 
 /* ── Design tokens ─────────────────────────────────────── */
@@ -48,8 +49,6 @@ function weekStartOf(d: Date): Date {
   copy.setDate(copy.getDate() - toSat)
   return copy
 }
-
-function fmt(d: Date): string { return d.toISOString().slice(0, 10) }
 
 const MONTH_KEYS = [
   'schedule.months.january','schedule.months.february','schedule.months.march','schedule.months.april',
@@ -119,14 +118,14 @@ function MonthCalendar({ year, month, lessons, onLessonClick, onLessonDelete }: 
   const byDate = useMemo(() => {
     const m: Record<string, Lesson[]> = {}
     lessons.forEach(l => {
-      const d = l.scheduled_at.slice(0, 10)
+      const d = localDateKey(l.scheduled_at)
       if (!m[d]) m[d] = []
       m[d].push(l)
     })
     return m
   }, [lessons])
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDateKey(new Date())
 
   const cells: (number | null)[] = [
     ...Array(startCol).fill(null),
@@ -782,9 +781,9 @@ export default function CalendarPage() {
     }
     if (viewMode === 'week') {
       const end = new Date(wkStart); end.setDate(end.getDate() + 6)
-      return [fmt(wkStart), fmt(end)]
+      return [localDateKey(wkStart), localDateKey(end)]
     }
-    const ds = fmt(anchorDate)
+    const ds = localDateKey(anchorDate)
     return [ds, ds]
   }, [listMode, viewMode, monthStart, monthEnd, wkStart, anchorDate])
 
@@ -813,14 +812,14 @@ export default function CalendarPage() {
     const ls: Lesson[] = []
     calendarDays?.forEach(d => ls.push(...d.lessons))
     if (viewMode !== 'month') return ls
-    return ls.filter(l => months.includes(l.scheduled_at.slice(0, 7)))
+    return ls.filter(l => months.includes(localMonthKey(l.scheduled_at)))
   }, [calendarDays, viewMode, months])
 
   // One grid per picked month, each fed only its own lessons.
   const lessonsByMonth = useMemo(() => {
     const m: Record<string, Lesson[]> = {}
     calendarLessons.forEach(l => {
-      const key = l.scheduled_at.slice(0, 7)
+      const key = localMonthKey(l.scheduled_at)
       if (!m[key]) m[key] = []
       m[key].push(l)
     })
@@ -834,7 +833,7 @@ export default function CalendarPage() {
     : undefined
 
   const listLessons = useMemo(() => {
-    return (lessonsData?.data ?? []).filter(l => months.includes(l.scheduled_at.slice(0, 7)))
+    return (lessonsData?.data ?? []).filter(l => months.includes(localMonthKey(l.scheduled_at)))
   }, [lessonsData, months])
 
   // Month/List: the arrows walk the *whole* selection, keeping its shape (e.g.

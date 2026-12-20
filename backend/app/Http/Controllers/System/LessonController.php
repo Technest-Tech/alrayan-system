@@ -14,6 +14,7 @@ use App\Models\System\Student;
 use App\Services\System\PackageService;
 use App\Services\System\Reports\LessonReportService;
 use App\Services\System\Reports\ReportLocale;
+use App\Support\System\ClientTimezone;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -83,12 +84,16 @@ class LessonController extends Controller
         }
         // Date window (inclusive, whole days) — this is what makes the calendar's list
         // view follow the month the user is looking at instead of always showing the
-        // newest lessons regardless of the period.
+        // newest lessons regardless of the period. The days are the viewer's, so they are
+        // read in the viewer's timezone.
+        $request->validate(['timezone' => ['nullable', ClientTimezone::RULE]]);
+        $timezone = $request->input('timezone') ?: 'UTC';
+
         if ($request->filled('from')) {
-            $query->where('scheduled_at', '>=', Carbon::parse($request->input('from'))->startOfDay());
+            $query->where('scheduled_at', '>=', Carbon::parse($request->input('from'), $timezone)->startOfDay()->utc());
         }
         if ($request->filled('to')) {
-            $query->where('scheduled_at', '<=', Carbon::parse($request->input('to'))->endOfDay());
+            $query->where('scheduled_at', '<=', Carbon::parse($request->input('to'), $timezone)->endOfDay()->utc());
         }
 
         $sort = $request->input('sort', '-scheduled_at');

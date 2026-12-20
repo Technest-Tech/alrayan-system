@@ -7,6 +7,7 @@ use App\Models\System\Lesson;
 use App\Models\System\Student;
 use App\Models\System\StudentPackage;
 use App\Models\System\Teacher;
+use App\Support\System\Setting;
 use Tests\SystemTestCase;
 
 class CalendarLessonEndpointsTest extends SystemTestCase
@@ -436,6 +437,146 @@ class CalendarLessonEndpointsTest extends SystemTestCase
         $generated = Lesson::where('schedule_id', $response->json('data.id'))->first();
         $this->assertNotNull($generated, 'the schedule should have generated lessons');
         $this->assertSame([$quran->id, $tajweed->id], $generated->subject_ids);
+    }
+
+    /**
+     * Create a schedule through the API and return its lessons' start times as the given clock
+     * shows them ("Mon 2026-12-21 18:00"), oldest first.
+     *
+     * @return list<string>
+     */
+    private function scheduledStarts(array $payload, string $clock): array
+    {
+        $id = $this->actingAs($this->adminUser(), 'sanctum')
+            ->postJson('/api/system/lesson-schedules', array_merge([
+                'teacher_id' => Teacher::factory()->create()->id,
+                'student_id' => $this->lessonStudent()->id,
+                'recurrence' => 'weekly',
+            ], $payload))
+            ->assertCreated()
+            ->json('data.id');
+
+        return Lesson::where('schedule_id', $id)->orderBy('scheduled_at')->get()
+            ->map(fn (Lesson $l) => $l->scheduled_at->copy()->setTimezone($clock)->format('D Y-m-d H:i'))
+            ->all();
+    }
+
+    private function slot(int $day, string $time): array
+    {
+        return ['day_of_week' => $day, 'start_time' => $time, 'duration_minutes' => 60];
+    }
+
+    public function test_schedule_lessons_start_at_the_time_entered_on_the_users_clock(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+
+        $starts = $this->scheduledStarts([
+            'start_date' => '2026-12-21',
+            'timezone'   => 'Africa/Cairo',
+            // Late evening and just after midnight: in UTC these fall on another day.
+            'slots'      => [$this->slot(1, '18:00'), $this->slot(2, '00:30')],
+        ], 'Africa/Cairo');
+
+        $this->assertSame([
+            'Mon 2026-12-21 18:00', 'Tue 2026-12-22 00:30',
+            'Mon 2026-12-28 18:00', 'Tue 2026-12-29 00:30',
+        ], array_slice($starts, 0, 4));
+
+        $this->assertDatabaseHas('sys_lessons', ['scheduled_at' => '2026-12-21 16:00:00']);
+    }
+
+    /** Monday's time used to be generated on Friday too, and Friday's on Monday. */
+    public function test_each_schedule_slot_only_generates_lessons_on_its_own_day(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+
+        $starts = $this->scheduledStarts([
+            'recurrence' => 'none',
+            'start_date' => '2026-12-21',
+            'timezone'   => 'Africa/Cairo',
+            'slots'      => [$this->slot(5, '09:00'), $this->slot(1, '18:00')],
+        ], 'Africa/Cairo');
+
+        $this->assertSame(['Mon 2026-12-21 18:00', 'Fri 2026-12-25 09:00'], $starts);
+    }
+
+    public function test_schedule_keeps_its_clock_time_across_a_daylight_saving_change(): void
+    {
+        // Egypt leaves summer time on 30 October 2026, inside this schedule's horizon.
+        $this->travelTo('2026-10-18 12:00:00');
+
+        $starts = $this->scheduledStarts([
+            'start_date' => '2026-10-19',
+            'timezone'   => 'Africa/Cairo',
+            'slots'      => [$this->slot(1, '18:00')],
+        ], 'Africa/Cairo');
+
+        $this->assertNotEmpty($starts);
+        foreach ($starts as $start) {
+            $this->assertMatchesRegularExpression('/^Mon .* 18:00$/', $start);
+        }
+        $this->assertDatabaseHas('sys_lessons', ['scheduled_at' => '2026-10-19 15:00:00']);
+        $this->assertDatabaseHas('sys_lessons', ['scheduled_at' => '2026-11-02 16:00:00']);
+    }
+
+    public function test_schedule_without_a_timezone_uses_the_academys(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+        Setting::set('academy.default_timezone', 'Africa/Cairo');
+
+        $starts = $this->scheduledStarts([
+            'recurrence' => 'none',
+            'start_date' => '2026-12-21',
+            'slots'      => [$this->slot(1, '18:00')],
+        ], 'Africa/Cairo');
+
+        $this->assertSame(['Mon 2026-12-21 18:00'], $starts);
+        $this->assertDatabaseHas('sys_lesson_schedules', ['timezone' => 'Africa/Cairo']);
+    }
+
+    public function test_schedule_accepts_legacy_timezone_names_and_rejects_unknown_ones(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+
+        // Chrome still reports this name for India.
+        $this->assertSame(['Mon 2026-12-21 18:00'], $this->scheduledStarts([
+            'recurrence' => 'none',
+            'start_date' => '2026-12-21',
+            'timezone'   => 'Asia/Calcutta',
+            'slots'      => [$this->slot(1, '18:00')],
+        ], 'Asia/Kolkata'));
+
+        $this->postJson('/api/system/lesson-schedules', ['timezone' => 'Mars/Olympus'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['timezone']);
+        $this->getJson('/api/system/calendar?timezone=Mars/Olympus')->assertStatus(422);
+        $this->getJson('/api/system/lessons?timezone=Mars/Olympus')->assertStatus(422);
+    }
+
+    public function test_calendar_and_lessons_windows_follow_the_viewers_days(): void
+    {
+        $teacher = Teacher::factory()->create();
+        $student = $this->lessonStudent();
+        $package = $this->makePackage($student);
+
+        // On a Cairo clock: the 21st at 00:30, the 21st at 23:30, and the 22nd at 00:30.
+        $justAfterMidnight = $this->makeLesson($student, $teacher, $package, ['scheduled_at' => '2026-12-20 22:30:00']);
+        $lateEvening       = $this->makeLesson($student, $teacher, $package, ['scheduled_at' => '2026-12-21 21:30:00']);
+        $this->makeLesson($student, $teacher, $package, ['scheduled_at' => '2026-12-21 22:30:00']);
+
+        $this->actingAs($this->adminUser(), 'sanctum');
+        $expected = [$justAfterMidnight->id, $lateEvening->id];
+
+        $days = $this->getJson('/api/system/calendar?start=2026-12-21&end=2026-12-21&timezone=Africa/Cairo')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame(['2026-12-21'], array_column($days, 'date'));
+        $this->assertSame($expected, array_column($days[0]['lessons'], 'id'));
+
+        $listed = $this->getJson('/api/system/lessons?from=2026-12-21&to=2026-12-21&sort=scheduled_at&timezone=Africa/Cairo')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame($expected, array_column($listed, 'id'));
     }
 
     public function test_teacher_can_load_subject_options_without_course_permission(): void

@@ -10,6 +10,7 @@ use App\Models\System\LessonSchedule;
 use App\Models\System\LessonScheduleSlot;
 use App\Models\System\Student;
 use App\Services\System\LessonScheduleService;
+use App\Support\System\ClientTimezone;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -70,6 +71,7 @@ class LessonScheduleController extends Controller
             'subject_ids' => $request->subject_ids,
             'recurrence' => $request->recurrence,
             'start_date' => $request->start_date,
+            'timezone'   => ClientTimezone::orAcademy($request->input('timezone')),
             'is_active'  => true,
         ]);
 

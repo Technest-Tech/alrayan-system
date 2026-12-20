@@ -12,6 +12,7 @@ import { useSystemUser } from '@/components/system/shell/SystemShell'
 import type { LessonSchedule, ScheduleSlot } from '@/types/system/lesson'
 import { SearchableSelect } from './SearchableSelect'
 import { SCHEDULE_DURATION_OPTIONS, formatLessonDuration } from '@/lib/system/lessonDuration'
+import { browserTimezone, localDateKey } from '@/lib/system/localDate'
 import { useI18n } from '@/lib/system/i18n'
 
 /* ── Design tokens ────────────────────────────────────────── */
@@ -123,7 +124,7 @@ export function CreateScheduleDialog({ open, onOpenChange, onSuccess, schedule, 
     .map(s => ({ value: String(s.id), label: s.name }))
 
   const [recurrence, setRecurrence] = useState<LessonSchedule['recurrence']>(() => schedule?.recurrence ?? 'weekly')
-  const [startDate,  setStartDate]  = useState(() => schedule ? schedule.start_date.slice(0, 10) : (prefill?.date ?? new Date().toISOString().split('T')[0]))
+  const [startDate,  setStartDate]  = useState(() => schedule ? schedule.start_date.slice(0, 10) : (prefill?.date ?? localDateKey(new Date())))
   const [slots,      setSlots]      = useState<Omit<ScheduleSlot, 'id'>[]>(() => {
     if (schedule && schedule.slots.length) {
       return schedule.slots.map(s => ({ day_of_week: s.day_of_week, start_time: s.start_time.slice(0, 5), duration_minutes: s.duration_minutes }))
@@ -163,7 +164,7 @@ export function CreateScheduleDialog({ open, onOpenChange, onSuccess, schedule, 
         await updateSchedule.mutateAsync({ id: schedule.id, ...payload })
         toast.success(t('lessons.schedule.toastUpdated'))
       } else {
-        await createSchedule.mutateAsync(payload)
+        await createSchedule.mutateAsync({ ...payload, timezone: browserTimezone() })
         toast.success(t('lessons.schedule.toastCreated'))
       }
       onSuccess?.()

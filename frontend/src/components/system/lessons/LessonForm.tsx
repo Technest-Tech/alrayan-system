@@ -16,6 +16,7 @@ import { useSystemUser } from '@/components/system/shell/SystemShell'
 import type { Lesson, LessonStatus, StoreLessonPayload, TrialEvaluation } from '@/types/system/lesson'
 import { LESSON_STATUSES } from '@/lib/system/lessonStatus'
 import { LESSON_HOUR_OPTIONS, LESSON_MINUTE_OPTIONS, LESSON_MAX_MINUTES } from '@/lib/system/lessonDuration'
+import { localDateTimeInput } from '@/lib/system/localDate'
 import { useI18n } from '@/lib/system/i18n'
 
 /* ── Design tokens ────────────────────────────────────────── */
@@ -208,9 +209,9 @@ export function LessonForm({ initialValues, prefill, onSuccess, onCancel }: Prop
   )
 
   const initDate = initialValues
-    ? new Date(initialValues.scheduled_at).toISOString().slice(0, 16)
+    ? localDateTimeInput(initialValues.scheduled_at)
     : prefill?.scheduledAt ? prefill.scheduledAt.slice(0, 16)
-    : new Date().toISOString().slice(0, 16)
+    : localDateTimeInput(new Date())
   const [scheduledAt, setScheduledAt] = useState(initDate)
 
   const prefillDur  = prefill?.durationMinutes ?? 60

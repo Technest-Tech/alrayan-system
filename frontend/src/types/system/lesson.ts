@@ -107,6 +107,8 @@ export interface LessonSchedule {
   subject_ids: number[]
   recurrence: 'none' | 'weekly' | 'biweekly' | 'every_4_weeks' | 'custom'
   start_date: string
+  /** Whose clock start_date and the slot times are read off. */
+  timezone: string | null
   is_active: boolean
   // Null once the profile is hard-deleted — the API nulls these rather than omitting them.
   teacher: LessonTeacher | null
@@ -161,5 +163,6 @@ export interface StoreLessonSchedulePayload {
   subject_ids?: number[]
   recurrence: LessonSchedule['recurrence']
   start_date: string
+  timezone?: string
   slots: Omit<ScheduleSlot, 'id'>[]
 }

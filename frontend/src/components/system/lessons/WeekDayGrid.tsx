@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import type { Lesson } from '@/types/system/lesson'
 import { lessonBlockStyle, displaySessionHours } from '@/lib/system/lessonStatus'
 import { formatLessonDuration } from '@/lib/system/lessonDuration'
+import { localDateKey } from '@/lib/system/localDate'
 import { useI18n } from '@/lib/system/i18n'
 
 /* Short weekday i18n keys, indexed by Date.getDay() (0 = Sunday). */
@@ -22,10 +23,6 @@ function slotToTime(slot: number, gridStart: number): string {
   const h = Math.floor(totalMins / 60)
   const m = totalMins % 60
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
-function fmtDate(d: Date): string {
-  return d.toISOString().slice(0, 10)
 }
 
 function lessonPos(lesson: Lesson, gridStart: number) {
@@ -73,7 +70,7 @@ export function WeekDayGrid({ days, lessons, showFullDay = false, onLessonClick,
   const byDate = useMemo(() => {
     const m: Record<string, Lesson[]> = {}
     lessons.forEach(l => {
-      const k = l.scheduled_at.slice(0, 10)
+      const k = localDateKey(l.scheduled_at)
       if (!m[k]) m[k] = []
       m[k].push(l)
     })
@@ -81,7 +78,7 @@ export function WeekDayGrid({ days, lessons, showFullDay = false, onLessonClick,
   }, [lessons])
 
   /* Today + current time indicator */
-  const todayKey = fmtDate(new Date())
+  const todayKey = localDateKey(new Date())
   const nowTop   = useMemo(() => {
     const now = new Date()
     if (now.getHours() < gridStart || now.getHours() >= gridEnd) return -1
@@ -136,7 +133,7 @@ export function WeekDayGrid({ days, lessons, showFullDay = false, onLessonClick,
       <div className="flex border-b sticky top-0 z-20 bg-white" style={{ borderColor: BORDER }}>
         <div style={{ width: TIME_W, minWidth: TIME_W, flexShrink: 0, borderRight: `1px solid ${BORDER}` }} />
         {days.map((day, i) => {
-          const isToday = fmtDate(day) === todayKey
+          const isToday = localDateKey(day) === todayKey
           return (
             <div
               key={i}
@@ -178,7 +175,7 @@ export function WeekDayGrid({ days, lessons, showFullDay = false, onLessonClick,
 
           {/* Day columns */}
           {days.map((day, di) => {
-            const dayKey     = fmtDate(day)
+            const dayKey     = localDateKey(day)
             const isToday    = dayKey === todayKey
             const dayLessons = byDate[dayKey] ?? []
             const selStart   = sel?.dayKey === dayKey ? Math.min(sel.start, sel.end) : -1

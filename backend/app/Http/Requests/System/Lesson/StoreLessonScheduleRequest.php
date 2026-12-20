@@ -3,6 +3,7 @@
 namespace App\Http\Requests\System\Lesson;
 
 use App\Models\System\Lesson;
+use App\Support\System\ClientTimezone;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreLessonScheduleRequest extends FormRequest
@@ -22,6 +23,8 @@ class StoreLessonScheduleRequest extends FormRequest
             'subject_ids.*'          => ['integer', 'exists:courses,id'],
             'recurrence'             => ['required', 'string', 'in:none,weekly,biweekly,every_4_weeks,custom'],
             'start_date'             => ['required', 'date'],
+            // Whose clock start_date and the slot times are read off.
+            'timezone'               => ['nullable', ClientTimezone::RULE],
             'slots'                  => ['required', 'array', 'min:1'],
             'slots.*.day_of_week'    => ['required', 'integer', 'between:0,6'],
             'slots.*.start_time'     => ['required', 'date_format:H:i'],

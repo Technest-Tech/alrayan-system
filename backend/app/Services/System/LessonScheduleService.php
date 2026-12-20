@@ -4,6 +4,8 @@ namespace App\Services\System;
 
 use App\Models\System\Lesson;
 use App\Models\System\LessonSchedule;
+use App\Models\System\LessonScheduleSlot;
+use App\Support\System\ClientTimezone;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -19,12 +21,8 @@ class LessonScheduleService
         $pkgSvc  = app(PackageService::class);
 
         DB::transaction(function () use ($schedule, $student, $pkgSvc) {
-            $dates = $this->getOccurrenceDates($schedule);
-
-            foreach ($dates as $date) {
-                foreach ($schedule->slots as $slot) {
-                    $scheduledAt = $date->copy()->setTimeFromTimeString($slot->start_time);
-
+            foreach ($schedule->slots as $slot) {
+                foreach ($this->getOccurrences($schedule, $slot) as $scheduledAt) {
                     $exists = Lesson::where('schedule_id', $schedule->id)
                         ->where('scheduled_at', $scheduledAt)
                         ->withTrashed()
@@ -55,13 +53,18 @@ class LessonScheduleService
         $pkgSvc->rebuild($student);
     }
 
-    /** Get all occurrence dates for a schedule within the horizon. */
-    private function getOccurrenceDates(LessonSchedule $schedule): array
+    /**
+     * When one slot's lessons start, in UTC, within the horizon.
+     *
+     * The slot's day and time are wall-clock in the schedule's timezone, and each occurrence is
+     * converted on its own so a weekly 18:00 stays 18:00 across a daylight-saving change.
+     *
+     * @return list<Carbon>
+     */
+    private function getOccurrences(LessonSchedule $schedule, LessonScheduleSlot $slot): array
     {
-        $start      = Carbon::parse($schedule->start_date)->startOfDay();
-        $horizon    = Carbon::now()->addDays(self::HORIZON_DAYS)->endOfDay();
-        $daysOfWeek = $schedule->slots->pluck('day_of_week')->unique()->values()->toArray();
-        $dates      = [];
+        $timezone = ClientTimezone::orAcademy($schedule->timezone);
+        $horizon  = Carbon::now($timezone)->addDays(self::HORIZON_DAYS)->endOfDay();
 
         $intervalDays = match ($schedule->recurrence) {
             'weekly'        => 7,
@@ -70,25 +73,20 @@ class LessonScheduleService
             default         => null, // none or custom
         };
 
-        foreach ($daysOfWeek as $dow) {
-            // Find first occurrence of this day on/after start_date
-            $date      = $start->copy();
-            $daysToAdd = ($dow - $date->dayOfWeek + 7) % 7;
-            $date->addDays($daysToAdd);
+        // First occurrence of the slot's day on/after start_date.
+        $date = Carbon::parse($schedule->start_date->toDateString(), $timezone);
+        $date->addDays(($slot->day_of_week - $date->dayOfWeek + 7) % 7);
 
-            if ($intervalDays === null) {
-                // 'none': just one occurrence
-                if ($date->lte($horizon)) {
-                    $dates[] = $date->copy();
-                }
-            } else {
-                while ($date->lte($horizon)) {
-                    $dates[] = $date->copy();
-                    $date->addDays($intervalDays);
-                }
-            }
+        $occurrences = [];
+
+        while ($date->lte($horizon)) {
+            $occurrences[] = $date->copy()->setTimeFromTimeString($slot->start_time)->utc();
+
+            if ($intervalDays === null) break; // 'none': just one occurrence
+
+            $date->addDays($intervalDays);
         }
 
-        return $dates;
+        return $occurrences;
     }
 }

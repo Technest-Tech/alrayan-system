@@ -18,6 +18,7 @@ class LessonScheduleResource extends JsonResource
             'subjects'   => app(SubjectCatalog::class)->expand($this->subject_ids),
             'recurrence' => $this->recurrence,
             'start_date' => $this->start_date,
+            'timezone'   => $this->timezone,
             'is_active'  => $this->is_active,
             'created_at' => $this->created_at,
 
