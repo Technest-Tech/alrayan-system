@@ -17,6 +17,7 @@ const PACKAGE_DERIVED_KEYS: readonly (readonly unknown[])[] = [
   ['system', 'lessons'],           // lesson list + drawer (session_number_hours)
   ['system', 'calendar'],          // calendar blocks and their session pills
   ['system', 'students'],          // billing state, student analytics
+  ['system', 'teachers', 'me', 'students'], // teacher's My Students cards and student profile
   ['system', 'analytics'],         // teacher hours / earnings
   ['system', 'tasks'],             // a rebuild can raise a "package complete" task
   ['payments'],

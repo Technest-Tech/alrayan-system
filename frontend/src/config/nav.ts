@@ -40,9 +40,13 @@ const courseChildren: NavItem[] = navCourseSlugs.map((slug) => ({
   href: `/courses/${slug}`,
 }))
 
+/** Left out of the header until the first video or message is published. */
+export const TESTIMONIALS_HREF = '/testimonials'
+
 export const mainNav: NavItem[] = [
   { labelKey: 'nav.home', href: '/' },
-  { labelKey: 'nav.teachers', href: '/#teachers' },
+  { labelKey: 'nav.teachers', href: '/our-teachers' },
+  { labelKey: 'nav.testimonials', href: TESTIMONIALS_HREF },
   { labelKey: 'nav.courses', href: '/courses', children: courseChildren },
   { labelKey: 'nav.pricing', href: '/pricing' },
   { labelKey: 'nav.blog', href: '/blog' },

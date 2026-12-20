@@ -4,6 +4,7 @@ import { WhatsAppButton } from '@/components/layout/WhatsAppButton'
 import { Container } from '@/components/layout/Container'
 import { LinkButton } from '@/components/ui/link-button'
 import { MarketingI18nProvider } from '@/i18n/MarketingI18nProvider'
+import { showTestimonialsLink } from '@/content/testimonialsApi'
 import { getLocale } from '@/i18n/getLocale'
 import { getT } from '@/i18n/getDictionary'
 import { localizedHref } from '@/i18n/href'
@@ -16,7 +17,7 @@ export default async function NotFound() {
 
   return (
     <MarketingI18nProvider locale={locale}>
-      <Navbar />
+      <Navbar showTestimonials={await showTestimonialsLink(locale)} />
       <main id="main" className="flex-1 flex items-center justify-center section bg-cream">
         <Container>
           <div className="text-center max-w-lg mx-auto">

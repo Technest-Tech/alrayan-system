@@ -24,6 +24,18 @@ export const STATUS_LABEL: Record<LessonStatus, string> = {
   cancelled_by_teacher: 'Cancelled (Teacher)',
 }
 
+/* i18n key of each status — the labels above are English only. */
+export const STATUS_KEY: Record<LessonStatus, string> = {
+  scheduled:            'status.scheduled',
+  attended:             'status.attended',
+  paid_absence:         'lessons.status.paidAbsence',
+  absent:               'status.absent',
+  trial:                'lessons.status.trial',
+  free:                 'lessons.status.free',
+  cancelled_by_student: 'lessons.status.cancelledByStudent',
+  cancelled_by_teacher: 'lessons.status.cancelledByTeacher',
+}
+
 /* Pill colours for the list view status badge. */
 export const STATUS_PILL: Record<LessonStatus, { bg: string; color: string }> = {
   scheduled:            { bg: '#EEF2FF', color: '#4338CA' },

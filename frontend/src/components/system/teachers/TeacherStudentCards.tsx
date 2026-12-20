@@ -1,20 +1,22 @@
 'use client'
 import Link from 'next/link'
-import { MessageCircle, Baby, BookOpen, CalendarDays, Clock3, Globe, Mail } from 'lucide-react'
+import { MessageCircle, Baby, BookOpen, CalendarDays, Clock3, Globe, Mail, Package } from 'lucide-react'
+import { formatHours } from '@/lib/system/packageHours'
 import type { Student, StudentStatus } from '@/types/system/student'
+import type { MyStudent, PackageProgress } from '@/types/system/teacherStudent'
 import { useI18n } from '@/lib/system/i18n'
 
 // ── Avatar ────────────────────────────────────────────────────
 
 const PALETTE = ['#0E7C5A', '#18483C', '#1E5AAB', '#7C3AED', '#B45309', '#BE185D', '#C05621']
 
-function avatarColor(name: string): string {
+export function avatarColor(name: string): string {
   let h = 0
   for (let i = 0; i < name.length; i++) h = (name.charCodeAt(i) + ((h << 5) - h)) | 0
   return PALETTE[Math.abs(h) % PALETTE.length]
 }
 
-function initials(name: string): string {
+export function initials(name: string): string {
   return name.split(' ').slice(0, 2).map(n => n[0]?.toUpperCase() ?? '').join('')
 }
 
@@ -25,7 +27,7 @@ function fmtEnrolled(dateStr: string | null): string {
   return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function whatsappHref(raw: string): string {
+export function whatsappHref(raw: string): string {
   return `https://wa.me/${raw.replace(/\D/g, '')}`
 }
 
@@ -66,9 +68,54 @@ function StatsBar({ students }: { students: Student[] }) {
   )
 }
 
+// ── Current package ───────────────────────────────────────────
+
+function PackageBlock({ pkg }: { pkg: PackageProgress | null }) {
+  const { t } = useI18n()
+
+  if (!pkg) {
+    return (
+      <DetailRow icon={<Package size={13} />}>
+        <span className="italic" style={{ color: 'rgb(90 100 112)' }}>{t('teacher.students.noPackage')}</span>
+      </DetailRow>
+    )
+  }
+
+  return (
+    <div className="rounded-xl px-3 py-2.5" style={{ background: 'rgb(14 124 90 / 0.06)' }}>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'rgb(14 124 90)' }}>
+          <Package size={13} />
+          {t('teacher.students.packageNumber', { number: String(pkg.number) })}
+        </span>
+        <span className="tabular-nums font-medium" style={{ color: 'rgb(11 31 58)' }}>
+          {t('teacher.students.usedOfTotal', { used: formatHours(pkg.used_hours), total: formatHours(pkg.hours) })}
+        </span>
+      </div>
+      <PackageBar pkg={pkg} className="mt-2 h-1.5" />
+      <div className="flex items-center justify-between gap-2 mt-2 text-[11px]" style={{ color: 'rgb(90 100 112)' }}>
+        <span>{t(pkg.lessons_count === 1 ? 'teacher.students.lessonCountOne' : 'teacher.students.lessonCount', { count: String(pkg.lessons_count) })}</span>
+        <span className="font-semibold">{t('teacher.students.hoursLeft', { hours: formatHours(pkg.remaining_hours) })}</span>
+      </div>
+    </div>
+  )
+}
+
+export function PackageBar({ pkg, className = '' }: { pkg: PackageProgress; className?: string }) {
+  const pct = pkg.hours > 0 ? Math.min(100, (pkg.used_hours / pkg.hours) * 100) : 0
+  return (
+    <div className={`rounded-full overflow-hidden ${className}`} style={{ background: 'rgb(14 124 90 / 0.15)' }}>
+      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'rgb(14 124 90)' }} />
+    </div>
+  )
+}
+
 // ── Single card ───────────────────────────────────────────────
 
-function StudentCard({ student }: { student: Student }) {
+/** Only My Students sends the package; the admin's teacher page lists plain students. */
+type CardStudent = Student & Partial<Pick<MyStudent, 'current_package'>>
+
+function StudentCard({ student, profileBase }: { student: CardStudent; profileBase: string }) {
   const { t } = useI18n()
   const STATUS_CFG: Record<StudentStatus, { label: string; bg: string; color: string }> = {
     trial:     { label: t('status.trial'),     bg: 'rgb(30 90 171 / 0.10)',   color: 'rgb(30 90 171)'   },
@@ -88,7 +135,7 @@ function StudentCard({ student }: { student: Student }) {
 
   return (
     <div
-      className="rounded-2xl border flex flex-col overflow-hidden transition-shadow hover:shadow-md"
+      className="relative rounded-2xl border flex flex-col overflow-hidden transition-shadow hover:shadow-md focus-within:shadow-md"
       style={{ background: 'rgb(var(--surface-card, 255 255 255))', borderColor: border }}
     >
       {/* ── Top: avatar + name + status ── */}
@@ -114,8 +161,11 @@ function StudentCard({ student }: { student: Student }) {
 
           {/* Name + sub-line */}
           <div className="min-w-0">
+            {/* The link covers the whole card; the contact links below sit above it (z-10). */}
             <p className="font-semibold text-sm truncate" style={{ color: 'rgb(11 31 58)' }}>
-              {student.name}
+              <Link href={`${profileBase}/${student.id}`} className="after:absolute after:inset-0 after:content-['']">
+                {student.name}
+              </Link>
             </p>
             {isChild && student.guardian?.name && (
               <p className="text-xs truncate mt-0.5" style={{ color: 'rgb(90 100 112)' }}>
@@ -145,7 +195,7 @@ function StudentCard({ student }: { student: Student }) {
               href={whatsappHref(waNumber)}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium hover:underline"
+              className="relative z-10 font-medium hover:underline"
               style={{ color: 'rgb(11 31 58)' }}
               dir="ltr"
             >
@@ -163,7 +213,7 @@ function StudentCard({ student }: { student: Student }) {
           {student.email ? (
             <a
               href={`mailto:${student.email}`}
-              className="font-medium hover:underline break-all"
+              className="relative z-10 font-medium hover:underline break-all"
               style={{ color: 'rgb(11 31 58)' }}
               dir="ltr"
             >
@@ -181,14 +231,16 @@ function StudentCard({ student }: { student: Student }) {
           }
         </DetailRow>
 
-        <DetailRow icon={<CalendarDays size={13} />}>
-          <span style={{ color: 'rgb(11 31 58)' }}>
-            <span className="font-semibold">{student.sessions_per_month}</span>
-            <span className="opacity-60"> {t('teachers.sessionsPerMonthShort')} · </span>
-            <span className="font-semibold">{student.session_duration_min}</span>
-            <span className="opacity-60"> {t('teachers.minuteEach')}</span>
-          </span>
-        </DetailRow>
+        {student.current_package === undefined && (
+          <DetailRow icon={<CalendarDays size={13} />}>
+            <span style={{ color: 'rgb(11 31 58)' }}>
+              <span className="font-semibold">{student.sessions_per_month}</span>
+              <span className="opacity-60"> {t('teachers.sessionsPerMonthShort')} · </span>
+              <span className="font-semibold">{student.session_duration_min}</span>
+              <span className="opacity-60"> {t('teachers.minuteEach')}</span>
+            </span>
+          </DetailRow>
+        )}
 
         <DetailRow icon={<Clock3 size={13} />}>
           <span style={{ color: 'rgb(90 100 112)' }}>
@@ -205,6 +257,8 @@ function StudentCard({ student }: { student: Student }) {
             {student.timezone ? <span className="opacity-60"> · {student.timezone}</span> : null}
           </span>
         </DetailRow>
+
+        {student.current_package !== undefined && <PackageBlock pkg={student.current_package} />}
       </div>
 
       {/* ── Divider ── */}
@@ -217,8 +271,7 @@ function StudentCard({ student }: { student: Student }) {
             href={whatsappHref(waNumber)}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={e => e.stopPropagation()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors hover:bg-black/5"
+            className="relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors hover:bg-black/5"
             style={{ borderColor: border, color: 'rgb(11 31 58)' }}
           >
             <MessageCircle size={13} style={{ color: 'rgb(37 211 102)' }} />
@@ -231,8 +284,7 @@ function StudentCard({ student }: { student: Student }) {
         {student.email && (
           <a
             href={`mailto:${student.email}`}
-            onClick={e => e.stopPropagation()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors hover:bg-black/5"
+            className="relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors hover:bg-black/5"
             style={{ borderColor: border, color: 'rgb(11 31 58)' }}
           >
             <Mail size={13} style={{ color: 'rgb(30 90 171)' }} />
@@ -240,13 +292,10 @@ function StudentCard({ student }: { student: Student }) {
           </a>
         )}
 
-        <Link
-          href={`/students/${student.id}`}
-          className="ml-auto text-xs font-semibold transition-colors hover:opacity-70"
-          style={{ color: 'rgb(14 124 90)' }}
-        >
+        {/* Part of the card-wide link above, so not a second link to the same page. */}
+        <span className="ml-auto text-xs font-semibold" style={{ color: 'rgb(14 124 90)' }}>
           {t('teachers.contextViewProfile')} →
-        </Link>
+        </span>
       </div>
     </div>
   )
@@ -264,14 +313,16 @@ function DetailRow({ icon, children }: { icon: React.ReactNode; children: React.
 // ── Main export ───────────────────────────────────────────────
 
 interface Props {
-  students: Student[]
+  students: CardStudent[]
   isLoading: boolean
+  /** Where a card leads: `${profileBase}/{id}`. The default is the admin's student page. */
+  profileBase?: string
   /** Show the built-in Total/Active/… stats bar (default true). Turn off when the
    *  parent renders its own interactive filter tabs. */
   showStats?: boolean
 }
 
-export function TeacherStudentCards({ students, isLoading, showStats = true }: Props) {
+export function TeacherStudentCards({ students, isLoading, profileBase = '/students', showStats = true }: Props) {
   const { t } = useI18n()
   const border = 'rgb(var(--border-default, 229 233 240))'
 
@@ -315,7 +366,7 @@ export function TeacherStudentCards({ students, isLoading, showStats = true }: P
     <div>
       {showStats && <StatsBar students={students} />}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {students.map(s => <StudentCard key={s.id} student={s} />)}
+        {students.map(s => <StudentCard key={s.id} student={s} profileBase={profileBase} />)}
       </div>
     </div>
   )

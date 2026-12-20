@@ -111,7 +111,7 @@ function TeacherStudents() {
         </button>
       )}
 
-      <TeacherStudentCards students={filtered} isLoading={isLoading} showStats={false} />
+      <TeacherStudentCards students={filtered} isLoading={isLoading} profileBase="/teacher/students" showStats={false} />
     </>
   )
 }

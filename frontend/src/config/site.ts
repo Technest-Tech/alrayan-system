@@ -5,12 +5,12 @@ export const siteConfig = {
   description:
     'Premium online Quran, Arabic language, and Islamic studies academy. 1-on-1 classes with certified teachers from Al-Azhar. Free trial available.',
   url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://alrayan-academy.com',
-  email: 'alrayanacadmy@gmail.com',
-  phone: '+20 127 919 3105',
+  email: 'madrassatazhary4@gmail.com',
+  phone: '+33 7 58 68 41 70',
   whatsapp: process.env.NEXT_PUBLIC_WHATSAPP ?? '33758684170',
   whatsappDefaultMessage:
     'Assalamu alaikum, je souhaiterais en savoir plus sur vos cours de Coran.',
-  address: 'Online — Serving students worldwide',
+  address: 'Paris 15ème',
   social: {
     facebook: 'https://www.facebook.com/alrayanaquran/',
     instagram: 'https://www.instagram.com/rayan_academyy/',

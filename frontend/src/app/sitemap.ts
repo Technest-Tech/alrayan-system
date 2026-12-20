@@ -21,6 +21,8 @@ const entries: Entry[] = [
   { path: '', lastModified: now, changeFrequency: 'weekly', priority: 1.0 },
   { path: '/courses', lastModified: now, changeFrequency: 'monthly', priority: 0.9 },
   { path: '/pricing', lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+  { path: '/our-teachers', lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
+  { path: '/testimonials', lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
   { path: '/contact', lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
   { path: '/join-us', lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
   { path: '/faq', lastModified: now, changeFrequency: 'monthly', priority: 0.7 },

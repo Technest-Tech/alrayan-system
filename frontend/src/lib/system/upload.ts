@@ -4,7 +4,7 @@ const BASE = process.env.NEXT_PUBLIC_API_URL!
 const PREFIX = process.env.NEXT_PUBLIC_SYSTEM_API_PREFIX ?? '/api/system'
 
 /** Upload a file and return its public URL. */
-export async function uploadFile(file: File, folder: 'photos' | 'documents'): Promise<string> {
+export async function uploadFile(file: File, folder: 'photos' | 'documents' | 'testimonials'): Promise<string> {
   const fd = new FormData()
   fd.append('file', file)
   fd.append('folder', folder)

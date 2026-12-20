@@ -37,6 +37,8 @@ const config: NextConfig = {
       // Swap these out for real branded thumbnails when available.
       { protocol: 'https', hostname: 'loremflickr.com' },
       { protocol: 'https', hostname: 'picsum.photos' },
+      // Thumbnails of the student videos on /testimonials.
+      { protocol: 'https', hostname: 'i.ytimg.com', pathname: '/vi/**' },
       // Uploaded media from the backend — localhost covers local development,
       // the derived pattern covers staging and production.
       { protocol: 'http', hostname: 'localhost', pathname: '/storage/**' },

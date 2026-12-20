@@ -1,9 +1,11 @@
 import { Award } from 'lucide-react'
 import { TeachersCarousel } from '@/components/home/TeachersCarousel'
 import { SectionDivider } from '@/components/layout/SectionDivider'
+import { LinkButton } from '@/components/ui/link-button'
 import { fetchTeachers } from '@/content/teachersApi'
 import { getLocale } from '@/i18n/getLocale'
 import { getT } from '@/i18n/getDictionary'
+import { localizedHref } from '@/i18n/href'
 
 export async function TeachersSection() {
   const locale = await getLocale()
@@ -47,6 +49,12 @@ export async function TeachersSection() {
         </div>
 
         <TeachersCarousel teachers={teachers} locale={locale} />
+
+        <div className="mt-10 flex justify-center">
+          <LinkButton href={localizedHref('/our-teachers', locale)} variant="gold">
+            {t('teachersSection.viewAll')}
+          </LinkButton>
+        </div>
       </div>
     </section>
   )

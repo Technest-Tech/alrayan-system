@@ -14,6 +14,7 @@ const ENGINE_DERIVED = [
   ['system', 'lessons', { studentId: 7 }],
   ['system', 'calendar', { start: '2026-08-01' }],
   ['system', 'students', 7, 'billing-state'],
+  ['system', 'teachers', 'me', 'students', 7],
   ['system', 'analytics', '2026-08', 3],
   ['system', 'tasks', {}],
   ['payments', {}],

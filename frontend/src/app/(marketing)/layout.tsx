@@ -5,6 +5,7 @@ import { WhatsAppButton } from '@/components/layout/WhatsAppButton'
 import { VisitTracker } from '@/components/analytics/VisitTracker'
 import { ConsentManager } from '@/components/consent/ConsentManager'
 import { MarketingI18nProvider } from '@/i18n/MarketingI18nProvider'
+import { showTestimonialsLink } from '@/content/testimonialsApi'
 import { getLocale } from '@/i18n/getLocale'
 
 export default async function MarketingLayout({
@@ -15,7 +16,7 @@ export default async function MarketingLayout({
   const locale = await getLocale()
   return (
     <MarketingI18nProvider locale={locale}>
-      <Navbar />
+      <Navbar showTestimonials={await showTestimonialsLink(locale)} />
       <main id="main" className="flex-1">
         {children}
       </main>

@@ -163,7 +163,7 @@ export default async function TeacherPage({ params }: Props) {
           __html: JSON.stringify(
             breadcrumbSchema([
               { name: tr('nav.home'), href: localizedHref('/', locale) },
-              { name: tr('nav.teachers'), href: localizedHref('/#teachers', locale) },
+              { name: tr('nav.teachers'), href: localizedHref('/our-teachers', locale) },
               { name: t.name, href: localizedHref(`/our-teachers/${t.id}`, locale) },
             ]),
           ),
@@ -178,30 +178,24 @@ export default async function TeacherPage({ params }: Props) {
           style={{ background: 'radial-gradient(ellipse 60% 60% at 80% 0%, rgba(14,124,90,0.25), transparent 70%)' }}
         />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-start gap-8 lg:grid-cols-[360px_1fr] lg:gap-12">
-            {/* Photo */}
-            <div className="relative mx-auto w-full max-w-xs">
-              <div className="relative overflow-hidden rounded-3xl border border-white/10">
+          <div className="grid items-start gap-8 lg:grid-cols-[220px_1fr] lg:gap-12">
+            {/* Photo — round avatar, cropped from the top so portraits keep the face */}
+            <div className="flex flex-col items-center">
+              <div className="size-44 overflow-hidden rounded-full bg-primary/50 ring-2 ring-accent/50 ring-offset-4 ring-offset-primary">
                 <Image
                   src={t.photo}
                   alt={t.name}
-                  width={480}
-                  height={560}
+                  width={352}
+                  height={352}
                   priority
-                  className="h-auto w-full object-cover"
+                  className="size-full object-cover object-top"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-primary/50 via-transparent to-transparent" />
-                {t.forChildren && (
-                  <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-                    <Baby className="size-3.5" aria-hidden="true" /> {tr('teacherPage.perfectForChildren')}
-                  </span>
-                )}
               </div>
-              {/* Gold corner accents */}
-              <span className="pointer-events-none absolute -left-1.5 -top-1.5 size-6 rounded-tl-lg border-l-2 border-t-2 border-accent/70" aria-hidden="true" />
-              <span className="pointer-events-none absolute -right-1.5 -top-1.5 size-6 rounded-tr-lg border-r-2 border-t-2 border-accent/70" aria-hidden="true" />
-              <span className="pointer-events-none absolute -bottom-1.5 -left-1.5 size-6 rounded-bl-lg border-b-2 border-l-2 border-accent/70" aria-hidden="true" />
-              <span className="pointer-events-none absolute -bottom-1.5 -right-1.5 size-6 rounded-br-lg border-b-2 border-r-2 border-accent/70" aria-hidden="true" />
+              {t.forChildren && (
+                <span className="mt-5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
+                  <Baby className="size-3.5" aria-hidden="true" /> {tr('teacherPage.perfectForChildren')}
+                </span>
+              )}
             </div>
 
             {/* Intro */}
@@ -463,7 +457,7 @@ export default async function TeacherPage({ params }: Props) {
         <section className="mt-16">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="font-heading text-2xl font-bold text-white">{tr('teacherPage.similar')}</h2>
-            <Link href={localizedHref('/#teachers', locale)} className="text-sm font-medium text-emerald-300 hover:text-accent">
+            <Link href={localizedHref('/our-teachers', locale)} className="text-sm font-medium text-emerald-300 hover:text-accent">
               {tr('teacherPage.viewAll')}
             </Link>
           </div>

@@ -4,21 +4,9 @@ import { X, Pencil, Trash2, User, GraduationCap, Clock, CalendarDays, BookOpen, 
 import type { Lesson, LessonStatus } from '@/types/system/lesson'
 import { useDeleteLesson, useLesson, useUpdateLesson } from '@/hooks/system/useLessons'
 import { LessonForm } from './LessonForm'
-import { STATUS_PILL, STATUS_LABEL, LESSON_STATUSES } from '@/lib/system/lessonStatus'
+import { STATUS_PILL, STATUS_LABEL, STATUS_KEY, LESSON_STATUSES } from '@/lib/system/lessonStatus'
 import { useI18n } from '@/lib/system/i18n'
 import { useUser } from '@/lib/system/auth'
-
-/* Map lesson-status enum values → i18n keys (labels in lessonStatus.ts are not translated). */
-const STATUS_KEY: Record<string, string> = {
-  scheduled:            'status.scheduled',
-  attended:             'status.attended',
-  paid_absence:         'lessons.status.paidAbsence',
-  absent:               'status.absent',
-  trial:                'lessons.status.trial',
-  free:                 'lessons.status.free',
-  cancelled_by_student: 'lessons.status.cancelledByStudent',
-  cancelled_by_teacher: 'lessons.status.cancelledByTeacher',
-}
 
 const BORDER   = 'rgb(var(--border-default,229 233 240))'
 const NAVY     = 'rgb(11 31 58)'

@@ -15,7 +15,7 @@ class UploadController extends Controller
     {
         $request->validate([
             'file'   => ['required', 'file', 'mimes:png,jpg,jpeg,gif,webp,pdf', 'max:4096'],
-            'folder' => ['nullable', 'string', 'in:photos,documents'],
+            'folder' => ['nullable', 'string', 'in:photos,documents,testimonials'],
         ]);
 
         $folder = $request->input('folder', 'documents');

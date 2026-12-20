@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, X, ChevronDown, Phone, GraduationCap } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { mainNav, type NavItem } from '@/config/nav'
+import { mainNav, TESTIMONIALS_HREF, type NavItem } from '@/config/nav'
 import { whatsappLink } from '@/config/site'
 import { LinkButton } from '@/components/ui/link-button'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
@@ -14,7 +14,8 @@ import { useT } from '@/i18n/MarketingI18nProvider'
 import { localizedHref, stripLocale } from '@/i18n/href'
 import { LanguageSwitcher } from './LanguageSwitcher'
 
-export function Navbar() {
+export function Navbar({ showTestimonials }: { showTestimonials: boolean }) {
+  const navItems = showTestimonials ? mainNav : mainNav.filter((item) => item.href !== TESTIMONIALS_HREF)
   const [scrolled, setScrolled] = useState(false)
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -25,7 +26,9 @@ export function Navbar() {
   // Pages that open with a dark hero get the transparent-at-top navbar treatment.
   const hasDarkHero =
     pathname === '/' ||
+    pathname === '/our-teachers' ||
     pathname.startsWith('/our-teachers/') ||
+    pathname === TESTIMONIALS_HREF ||
     pathname.startsWith('/courses/') ||
     pathname === '/join-us'
 
@@ -63,7 +66,7 @@ export function Navbar() {
   )
   const linkClass = (active: boolean) =>
     cn(
-      'flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 relative',
+      'flex items-center px-2 py-2 xl:px-2.5 rounded-lg text-sm font-medium transition-all duration-150 relative',
       useLightText ? 'text-white/90 hover:bg-white/10' : 'text-primary hover:bg-cream',
       active && !useLightText && 'text-secondary bg-secondary/8 font-semibold',
       active && useLightText && 'text-accent',
@@ -123,8 +126,8 @@ export function Navbar() {
           </Link>
 
           {/* Desktop nav */}
-          <ul className="hidden lg:flex items-center gap-1" role="list">
-            {mainNav.map((item) => (
+          <ul className="hidden lg:flex items-center xl:gap-1" role="list">
+            {navItems.map((item) => (
               <li
                 key={item.href}
                 className="relative"
@@ -186,7 +189,7 @@ export function Navbar() {
           </ul>
 
           {/* Desktop CTAs */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2.5 xl:gap-3">
             <LanguageSwitcher variant={useLightText ? 'light' : 'dark'} />
             <a
               href={whatsappLink()}
@@ -198,8 +201,8 @@ export function Navbar() {
               )}
               aria-label={t('nav.chatWhatsapp')}
             >
+              {/* Icon only: with its label, the French menu no longer fits the bar. */}
               <Phone className="size-4" aria-hidden="true" />
-              <span className="hidden xl:inline">{t('nav.whatsapp')}</span>
             </a>
             <span
               className={cn('w-px h-5 opacity-20', useLightText ? 'bg-white' : 'bg-primary')}
@@ -280,7 +283,7 @@ export function Navbar() {
 
                 {/* Mobile nav items */}
                 <nav className="flex-1 overflow-y-auto p-5 space-y-1" aria-label={t('nav.mobileNavAria')}>
-                  {mainNav.map((item) => (
+                  {navItems.map((item) => (
                     <MobileNavItem
                       key={item.href}
                       item={item}

@@ -129,6 +129,14 @@ Route::prefix('system')->name('system.')->group(function () {
             Route::patch('/site/reviews/{review}',          [\App\Http\Controllers\System\SiteTeacherController::class, 'updateReview'])->name('site.reviews.update');
             Route::delete('/site/reviews/{review}',         [\App\Http\Controllers\System\SiteTeacherController::class, 'destroyReview'])->name('site.reviews.destroy');
 
+            // Student videos and message screenshots for the public testimonials page
+            Route::get('/site/testimonials',                  [\App\Http\Controllers\System\SiteTestimonialController::class, 'index'])->name('site.testimonials.index');
+            Route::post('/site/testimonials',                 [\App\Http\Controllers\System\SiteTestimonialController::class, 'store'])->name('site.testimonials.store');
+            Route::post('/site/testimonials/video',           [\App\Http\Controllers\System\SiteTestimonialController::class, 'video'])->name('site.testimonials.video');
+            Route::post('/site/testimonials/reorder',         [\App\Http\Controllers\System\SiteTestimonialController::class, 'reorder'])->name('site.testimonials.reorder');
+            Route::patch('/site/testimonials/{testimonial}',  [\App\Http\Controllers\System\SiteTestimonialController::class, 'update'])->name('site.testimonials.update');
+            Route::delete('/site/testimonials/{testimonial}', [\App\Http\Controllers\System\SiteTestimonialController::class, 'destroy'])->name('site.testimonials.destroy');
+
             // "Join us as a teacher" applications from the public site
             Route::get('/site/teacher-applications',                 [\App\Http\Controllers\System\TeacherApplicationController::class, 'index'])->name('site.teacher-applications.index');
             Route::get('/site/teacher-applications/stats',           [\App\Http\Controllers\System\TeacherApplicationController::class, 'stats'])->name('site.teacher-applications.stats');
@@ -201,6 +209,8 @@ Route::prefix('system')->name('system.')->group(function () {
 
         // Teacher self-service ("me") — authorized via auth()->user()->teacher, no perm gate.
         Route::get('/teachers/me/students',         [TeacherSelfController::class, 'students'])->name('teachers.me.students');
+        Route::get('/teachers/me/students/{student}',         [TeacherSelfController::class, 'student'])->whereNumber('student')->name('teachers.me.students.show');
+        Route::get('/teachers/me/students/{student}/lessons', [TeacherSelfController::class, 'studentLessons'])->whereNumber('student')->name('teachers.me.students.lessons');
         Route::get('/teachers/me/profile',          [TeacherSelfController::class, 'profile'])->name('teachers.me.profile');
         Route::patch('/teachers/me/profile',        [TeacherSelfController::class, 'updateProfile'])->name('teachers.me.profile.update');
         Route::get('/teachers/me/salary-statement', [TeacherSelfController::class, 'salaryStatement'])->name('teachers.me.salary-statement');

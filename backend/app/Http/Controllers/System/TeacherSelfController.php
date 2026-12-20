@@ -7,15 +7,21 @@ use App\Http\Requests\System\UpdateMeProfileRequest;
 use App\Http\Resources\System\PayrollDetailResource;
 use App\Http\Resources\System\PayrollResource;
 use App\Http\Resources\System\StudentResource;
+use App\Http\Resources\System\TeacherStudentLessonResource;
+use App\Models\System\Lesson;
+use App\Models\System\Student;
 use App\Models\System\Teacher;
 use App\Services\System\LessonMetrics;
 use App\Services\System\SalaryStatementBuilder;
 use App\Services\System\SalaryTiers;
+use App\Services\System\StudentPackageProgress;
 use App\Services\System\UserProvisioner;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Arr;
 
 /**
  * Self-service endpoints for the authenticated teacher's own portal. Every
@@ -32,17 +38,112 @@ class TeacherSelfController extends Controller
         return $teacher;
     }
 
-    /** The teacher's own students, for the "My Students" card grid. */
-    public function students(): AnonymousResourceCollection
+    /** The teacher's own students, for the "My Students" card grid, each with their current package. */
+    public function students(Request $request, StudentPackageProgress $progress): JsonResponse
     {
-        $teacher = $this->currentTeacher();
-
-        $students = $teacher->students()
+        $students = $this->currentTeacher()->students()
             ->with(['course', 'guardian'])
             ->orderBy('name')
             ->get();
 
-        return StudentResource::collection($students);
+        $packages = $progress->forStudents($students->pluck('id'));
+
+        return response()->json([
+            'data' => $students->map(fn (Student $student) => [
+                ...(new StudentResource($student))->resolve($request),
+                'current_package' => $progress->current($packages[$student->id]),
+            ]),
+        ]);
+    }
+
+    /**
+     * One of the teacher's own students: who they are, where they stand in their package and how
+     * their lessons have gone. Nothing financial — see StudentPackageProgress.
+     */
+    public function student(Request $request, int $student, StudentPackageProgress $progress): JsonResponse
+    {
+        $student = $this->ownStudent($student);
+        $student->load(['course', 'guardian']);
+
+        $packages = $progress->forStudents(collect([$student->id]))[$student->id];
+
+        $next = $student->lessons()->reorder('scheduled_at')
+            ->where('status', 'scheduled')
+            ->where('scheduled_at', '>=', now())
+            ->first();
+
+        return response()->json(['data' => [
+            ...Arr::except(
+                (new StudentResource($student))->resolve($request),
+                ['currency', 'monthly_price_minor', 'custom_discount_pct'],
+            ),
+            'current_package' => $progress->current($packages),
+            'packages'        => $packages,
+            'stats'           => $this->lessonStats($student),
+            'next_lesson'     => $next ? [
+                'id'               => $next->id,
+                'scheduled_at'     => $next->scheduled_at,
+                'duration_minutes' => $next->duration_minutes,
+            ] : null,
+        ]]);
+    }
+
+    /**
+     * The student's lesson history, newest first. It covers lessons given by earlier teachers
+     * too: the package hours count them, and whoever takes a student over needs to see where
+     * they stopped.
+     */
+    public function studentLessons(Request $request, int $student): AnonymousResourceCollection
+    {
+        $student   = $this->ownStudent($student);
+        $validated = $request->validate(['package_id' => ['nullable', 'integer']]);
+        $packageId = $validated['package_id'] ?? null;
+
+        $lessons = $this->pastLessons($student)
+            ->with(['teacher.user', 'subject', 'evaluation', 'allocations.package'])
+            // A lesson split over two packages belongs to both; its own package_id is the first.
+            ->when($packageId, fn ($q) => $q->where(fn ($w) => $w
+                ->where('package_id', $packageId)
+                ->orWhereHas('allocations', fn ($a) => $a->where('package_id', $packageId))))
+            ->orderByDesc('scheduled_at')
+            ->orderByDesc('id')
+            ->paginate(15);
+
+        return TeacherStudentLessonResource::collection($lessons);
+    }
+
+    /** Another teacher's student reads as not found rather than forbidden. */
+    private function ownStudent(int $id): Student
+    {
+        return $this->currentTeacher()->students()->findOrFail($id);
+    }
+
+    /** Everything but the lessons still to come, which a recurring schedule books weeks ahead. */
+    private function pastLessons(Student $student): Builder
+    {
+        return Lesson::query()
+            ->where('student_id', $student->id)
+            ->where(fn ($q) => $q->where('status', '!=', 'scheduled')->orWhere('scheduled_at', '<', now()));
+    }
+
+    /** @return array{lessons_taken:int, hours_taken:float, absences:int, cancelled:int} */
+    private function lessonStats(Student $student): array
+    {
+        $byStatus = $this->pastLessons($student)
+            ->groupBy('status')
+            ->selectRaw('status, COUNT(*) as lessons, SUM(duration_minutes) as minutes')
+            ->toBase()
+            ->get()
+            ->keyBy('status');
+
+        $sum = fn (string $column, array $statuses) => (int) $byStatus->only($statuses)->sum($column);
+
+        return [
+            'lessons_taken' => $sum('lessons', ['attended', 'trial', 'free']),
+            'hours_taken'   => round($sum('minutes', ['attended', 'trial', 'free']) / 60, 2),
+            'absences'      => $sum('lessons', ['absent', 'paid_absence']),
+            'cancelled'     => $sum('lessons', ['cancelled_by_student', 'cancelled_by_teacher']),
+        ];
     }
 
     /** The teacher's own profile (user identity + teacher payment fields). */

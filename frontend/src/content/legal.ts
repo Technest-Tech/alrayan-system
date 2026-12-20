@@ -13,8 +13,7 @@ export const legalEntity = {
   publisherName: { fr: 'Azhary — Académie d’arabe et de Coran', en: 'Azhary — Arabic and Quran Academy' },
   /** e.g. "Micro-entreprise", "SAS". Empty until the activity is registered: the line is then left out. */
   legalForm: '',
-  /** Not known yet: printed as "[À compléter]" until filled in. */
-  address: { fr: '', en: '' },
+  address: { fr: 'Paris 15ème', en: 'Paris 15ème' },
   /** SIRET / commercial register number. Empty until registered: the line is then left out. */
   registration: '',
   /** EU VAT number. Leave empty when not VAT-registered. */
@@ -29,7 +28,7 @@ export const legalEntity = {
   consumerMediator: '',
 }
 
-export const LEGAL_UPDATED = { fr: '7 décembre 2026', en: 'December 7, 2026' } as const
+export const LEGAL_UPDATED = { fr: '20 décembre 2026', en: 'December 20, 2026' } as const
 
 export type LegalBlock =
   | string
@@ -229,6 +228,7 @@ export function getPrivacyPolicy(locale: Locale): LegalDoc {
                 'Meta (WhatsApp) : échanges avec l’équipe et les enseignants.',
                 'Zoom, Google Meet ou Skype : la plateforme de visioconférence que vous choisissez pour les cours.',
                 'Cloudflare (Turnstile) : protection anti-spam des formulaires de contact et d’avis.',
+                'YouTube (Google) : lecture des vidéos de la page Avis, uniquement lorsque vous lancez une vidéo.',
                 'Meta, Google et TikTok : mesure publicitaire, seulement avec votre accord.',
               ],
             },
@@ -346,6 +346,7 @@ export function getPrivacyPolicy(locale: Locale): LegalDoc {
               'Meta (WhatsApp): conversations with our team and teachers.',
               'Zoom, Google Meet or Skype: the video platform you choose for classes.',
               'Cloudflare (Turnstile): spam protection on the contact and review forms.',
+              'YouTube (Google): plays the videos on the Reviews page, only once you start one.',
               'Meta, Google and TikTok: advertising measurement, only with your consent.',
             ],
           },
