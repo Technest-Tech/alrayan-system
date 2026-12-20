@@ -8,6 +8,7 @@ interface TeacherFilters {
   course?: string
   q?: string
   page?: number
+  per_page?: number
 }
 
 export function useTeachers(filters: TeacherFilters = {}, options: { enabled?: boolean } = {}) {
@@ -16,6 +17,7 @@ export function useTeachers(filters: TeacherFilters = {}, options: { enabled?: b
   if (filters.course) params.set('filter[course]', filters.course)
   if (filters.q) params.set('q', filters.q)
   if (filters.page) params.set('page', String(filters.page))
+  if (filters.per_page) params.set('per_page', String(filters.per_page))
 
   const qs = params.toString()
   return useQuery({

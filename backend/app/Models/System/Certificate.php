@@ -17,6 +17,7 @@ class Certificate extends Model
     protected $table = 'sys_certificates';
     protected $guarded = [];
     protected $casts = [
+        'design'     => 'array',
         'issued_on'  => 'date',
         'revoked_at' => 'datetime',
     ];

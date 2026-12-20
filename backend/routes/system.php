@@ -11,6 +11,7 @@ use App\Http\Controllers\System\AuthController;
 use App\Http\Controllers\System\BackupsController;
 use App\Http\Controllers\System\BillingExportController;
 use App\Http\Controllers\System\CertificateController;
+use App\Http\Controllers\System\CertificateTemplateController;
 use App\Http\Controllers\System\CourseController;
 use App\Http\Controllers\System\DashboardController;
 use App\Http\Controllers\System\ExpenseCategoryController;
@@ -625,17 +626,17 @@ Route::prefix('system')->name('system.')->group(function () {
         });
 
         // Certificates
-        Route::middleware('system.can:certificates.view_any')->group(function () {
+        Route::middleware('system.can:certificates.view')->group(function () {
             Route::get('/certificates',              [CertificateController::class, 'index'])->name('certificates.index');
-            Route::get('/certificates/{id}',         [CertificateController::class, 'show'])->name('certificates.show');
-            Route::get('/certificates/{id}/pdf',     [CertificateController::class, 'pdf'])->name('certificates.pdf');
+            Route::get('/certificates/templates',    [CertificateTemplateController::class, 'index'])->name('certificates.templates.index');
+            Route::get('/certificates/{id}',         [CertificateController::class, 'show'])->whereNumber('id')->name('certificates.show');
         });
         Route::middleware('system.can:certificates.issue')->group(function () {
             Route::post('/certificates',             [CertificateController::class, 'store'])->name('certificates.store');
-            Route::post('/certificates/preview',     [CertificateController::class, 'preview'])->name('certificates.preview');
+            Route::patch('/certificates/{id}',       [CertificateController::class, 'update'])->whereNumber('id')->name('certificates.update');
+            Route::put('/certificates/templates/{template}',    [CertificateTemplateController::class, 'update'])->name('certificates.templates.update');
+            Route::delete('/certificates/templates/{template}', [CertificateTemplateController::class, 'destroy'])->name('certificates.templates.destroy');
         });
-        Route::middleware('system.can:certificates.edit')
-            ->patch('/certificates/{id}', [CertificateController::class, 'update'])->name('certificates.update');
         Route::middleware('system.can:certificates.revoke')
             ->post('/certificates/{id}/revoke', [CertificateController::class, 'revoke'])->name('certificates.revoke');
         Route::middleware('system.can:students.view')

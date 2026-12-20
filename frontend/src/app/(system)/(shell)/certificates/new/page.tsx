@@ -1,131 +1,56 @@
 'use client'
-import { useState } from 'react'
+import { use, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { PageHeader } from '@/components/system/primitives/PageHeader'
-import { useIssueCertificate } from '@/hooks/system/useCertificates'
-import { CERTIFICATE_TYPE_LABELS, type CertificateType } from '@/types/system/certificate'
-import { api } from '@/lib/system/api'
+import { toast } from 'sonner'
+import { CertificateDesigner } from '@/components/system/certificates/CertificateDesigner'
+import { useCertificateExport } from '@/components/system/certificates/useCertificateExport'
+import { Button } from '@/components/ui/button'
+import { useCertificateTemplates, useIssueCertificate } from '@/hooks/system/useCertificates'
+import { isTemplateKey } from '@/lib/system/certificates/design'
+import { newDraft, payloadOf, type CertificateDraft } from '@/lib/system/certificates/draft'
+import { fileStem } from '@/lib/system/certificates/export'
 import { useI18n } from '@/lib/system/i18n'
 
-const CERTIFICATE_TYPE_KEYS: Record<CertificateType, string> = {
-  course_completion: 'certificates.types.course_completion',
-  hifz_milestone:    'certificates.types.hifz_milestone',
-  ijazah:            'certificates.types.ijazah',
-  other:             'certificates.types.other',
-}
-
-export default function NewCertificatePage() {
+export default function NewCertificatePage({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
   const { t } = useI18n()
   const router = useRouter()
-  const { mutateAsync, isPending } = useIssueCertificate()
-  const [form, setForm] = useState({
-    student_id:  '',
-    teacher_id:  '',
-    course_id:   '',
-    type:        'hifz_milestone' as keyof typeof CERTIFICATE_TYPE_LABELS,
-    title:       '',
-    description: '',
-    issued_on:   new Date().toISOString().slice(0, 10),
-  })
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [previewing, setPreviewing] = useState(false)
+  const { template } = use(searchParams)
+  const { data: saved, error } = useCertificateTemplates()
+  const issue = useIssueCertificate()
+  const { busy, run } = useCertificateExport()
+  const svg = useRef<SVGSVGElement>(null)
 
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
-
-  async function preview() {
-    setPreviewing(true)
+  async function submit(draft: CertificateDraft) {
     try {
-      const blob = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/system/certificates/preview`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/pdf' },
-        body: JSON.stringify({ ...form, student_id: Number(form.student_id) || null }),
-        credentials: 'include',
-      }).then(r => r.blob())
-      setPreviewUrl(URL.createObjectURL(blob))
-    } catch {}
-    setPreviewing(false)
+      const certificate = await issue.mutateAsync(payloadOf(draft))
+      toast.success(t('certificates.designer.issued', { number: certificate.certificate_number }))
+      router.push(`/certificates/${certificate.id}`)
+    } catch (e) {
+      toast.error(t('certificates.designer.failed', { reason: (e as Error).message }))
+    }
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    await mutateAsync({
-      ...form,
-      student_id: Number(form.student_id),
-      teacher_id: form.teacher_id ? Number(form.teacher_id) : null,
-      course_id:  form.course_id  ? Number(form.course_id)  : null,
-    })
-    router.push('/certificates')
-  }
+  if (error) return <p className="text-sm text-red-600">{error.message}</p>
+  if (!saved) return <p className="text-sm opacity-60">{t('common.loading')}</p>
 
   return (
-    <>
-      <PageHeader title={t('certificates.new.heading')} description={t('certificates.new.subheading')} />
-
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">{t('certificates.new.studentId')}</label>
-            <input required value={form.student_id} onChange={e => set('student_id', e.target.value)}
-              placeholder={t('certificates.new.studentIdPlaceholder')}
-              className="w-full rounded-xl border px-3 py-2 text-sm" style={{ borderColor: 'rgb(var(--border-default))' }} />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">{t('certificates.fields.type')}</label>
-            <div className="space-y-1">
-              {(Object.keys(CERTIFICATE_TYPE_LABELS) as Array<keyof typeof CERTIFICATE_TYPE_LABELS>).map(ct => (
-                <label key={ct} className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" name="type" value={ct} checked={form.type === ct} onChange={() => set('type', ct)} />
-                  {t(CERTIFICATE_TYPE_KEYS[ct])}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">{t('certificates.fields.title')}</label>
-            <input required value={form.title} onChange={e => set('title', e.target.value)}
-              placeholder={t('certificates.new.titlePlaceholder')}
-              className="w-full rounded-xl border px-3 py-2 text-sm" style={{ borderColor: 'rgb(var(--border-default))' }} />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">{t('common.notes')}</label>
-            <textarea value={form.description} onChange={e => set('description', e.target.value)} rows={3}
-              className="w-full rounded-xl border px-3 py-2 text-sm" style={{ borderColor: 'rgb(var(--border-default))' }} />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">{t('certificates.detail.issuedOn')}</label>
-            <input type="date" value={form.issued_on} onChange={e => set('issued_on', e.target.value)}
-              className="rounded-xl border px-3 py-2 text-sm" style={{ borderColor: 'rgb(var(--border-default))' }} />
-          </div>
-
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={preview} disabled={previewing}
-              className="px-4 py-2 rounded-xl text-sm border" style={{ borderColor: 'rgb(var(--border-default))' }}>
-              {previewing ? t('certificates.new.generating') : t('certificates.new.previewPdf')}
-            </button>
-            <button type="button" onClick={() => router.back()}
-              className="px-4 py-2 rounded-xl text-sm border" style={{ borderColor: 'rgb(var(--border-default))' }}>
-              {t('common.cancel')}
-            </button>
-            <button type="submit" disabled={isPending}
-              className="px-4 py-2 rounded-xl text-sm font-medium text-white ml-auto"
-              style={{ background: 'rgb(var(--accent))' }}>
-              {isPending ? t('certificates.new.issuing') : t('certificates.new.issueSave')}
-            </button>
-          </div>
-        </form>
-
-        {/* PDF preview */}
-        <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid rgb(var(--border-default))', minHeight: '400px', background: 'rgb(var(--surface-card-2))' }}>
-          {previewUrl
-            ? <iframe src={previewUrl} className="w-full h-full min-h-96" title={t('certificates.new.previewTitle')} />
-            : <div className="flex items-center justify-center h-full text-sm opacity-40">{t('certificates.new.previewEmpty')}</div>
-          }
-        </div>
-      </div>
-    </>
+    <CertificateDesigner
+      mode="issue" saved={saved} number={null} svgRef={svg}
+      title={t('certificates.designer.newHeading')} description={t('certificates.designer.newSubheading')}
+      initial={newDraft(isTemplateKey(template) ? template : 'mihrab', saved)}
+      actions={({ draft, check }) => (
+        <>
+          <Button
+            type="button" size="sm" variant="outline" disabled={busy !== null}
+            onClick={() => { if (check(false)) void run('pdf', svg.current, draft.design.theme.font, fileStem(null, draft.design.content.studentName)) }}
+          >
+            {t(busy ? 'certificates.export.working' : 'certificates.designer.downloadOnly')}
+          </Button>
+          <Button type="button" size="sm" disabled={issue.isPending || issue.isSuccess} onClick={() => { if (check(true)) void submit(draft) }}>
+            {t(issue.isPending ? 'certificates.designer.issuing' : 'certificates.designer.issue')}
+          </Button>
+        </>
+      )}
+    />
   )
 }

@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\System\Certificate;
 
+use App\Models\System\CertificateTemplate;
+use App\Support\System\Certificates\CertificateDesignRules;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreCertificateRequest extends FormRequest
 {
@@ -18,6 +21,8 @@ class StoreCertificateRequest extends FormRequest
             'title'       => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'issued_on'   => ['required', 'date'],
+            'template'    => ['nullable', 'required_with:design', Rule::in(CertificateTemplate::KEYS)],
+            ...CertificateDesignRules::rules(),
         ];
     }
 }

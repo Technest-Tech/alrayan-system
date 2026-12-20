@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\System;
 
+use App\Models\Course;
 use App\Models\System\Certificate;
 use App\Models\System\Student;
 use Illuminate\Support\Facades\Cache;
@@ -186,5 +187,233 @@ class CertificateEndpointsTest extends SystemTestCase
         $this->actingAs($user, 'sanctum')
             ->getJson('/api/system/certificates')
             ->assertForbidden();
+    }
+
+    // ── Designs ───────────────────────────────────────────────────────────────
+
+    private function design(array $theme = [], array $content = []): array
+    {
+        return [
+            'language' => 'fr',
+            'theme'    => array_merge([
+                'colors'   => ['paper' => '#FFFFFF', 'ink' => '#12302A', 'primary' => '#18483C', 'accent' => '#C0A854'],
+                'font'     => 'script',
+                'motif'    => 'star',
+                'ornament' => 'medium',
+                'logo'     => null,
+                'show'     => ['logo' => true, 'basmala' => true, 'arabicTitle' => true, 'seal' => true, 'hijriDate' => false, 'number' => true],
+            ], $theme),
+            'content' => array_merge([
+                'heading'     => 'Certificat de réussite',
+                'arabicTitle' => 'شهادة إتمام',
+                'studentName' => 'Maryam Haddad',
+                'achievement' => 'Juz Amma',
+                'note'        => '',
+            ], $content),
+        ];
+    }
+
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'student_id' => Student::factory()->create()->id,
+            'type'       => 'course_completion',
+            'title'      => 'Juz Amma',
+            'issued_on'  => '2026-12-20',
+            'template'   => 'illumination',
+            'design'     => $this->design(),
+        ], $overrides);
+    }
+
+    public function test_a_certificate_keeps_the_design_it_was_issued_with(): void
+    {
+        $id = $this->asAdmin()
+            ->postJson('/api/system/certificates', $this->payload())
+            ->assertCreated()
+            ->assertJsonPath('data.template', 'illumination')
+            ->json('data.id');
+
+        $this->asAdmin()
+            ->getJson("/api/system/certificates/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.design.theme.font', 'script')
+            ->assertJsonPath('data.design.content.arabicTitle', 'شهادة إتمام');
+    }
+
+    public function test_the_list_leaves_designs_out(): void
+    {
+        $this->asAdmin()->postJson('/api/system/certificates', $this->payload())->assertCreated();
+
+        $this->asAdmin()
+            ->getJson('/api/system/certificates')
+            ->assertOk()
+            ->assertJsonPath('data.0.template', 'illumination')
+            ->assertJsonMissingPath('data.0.design');
+    }
+
+    public function test_the_list_can_be_searched_by_student_name(): void
+    {
+        $student = Student::factory()->create(['name' => 'Zaynab Unmistakable']);
+        Certificate::factory()->create(['student_id' => $student->id]);
+        Certificate::factory()->create();
+
+        $this->asAdmin()
+            ->getJson('/api/system/certificates?filter[q]=Unmistakable')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.student.name', 'Zaynab Unmistakable');
+    }
+
+    public function test_a_design_is_checked_before_it_is_stored(): void
+    {
+        $theme = $this->design()['theme'];
+
+        $this->asAdmin()
+            ->postJson('/api/system/certificates', $this->payload([
+                'design' => $this->design(
+                    ['font' => 'comic', 'colors' => ['accent' => 'red'] + $theme['colors'], 'logo' => 'https://example.com/logo.png'],
+                    ['directorSignature' => 'data:text/html;base64,PHNjcmlwdD4='],
+                ),
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'design.theme.font', 'design.theme.colors.accent', 'design.theme.logo', 'design.content.directorSignature',
+            ]);
+    }
+
+    public function test_a_design_needs_to_name_its_template(): void
+    {
+        $this->asAdmin()
+            ->postJson('/api/system/certificates', $this->payload(['template' => null]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['template']);
+
+        $this->asAdmin()
+            ->postJson('/api/system/certificates', $this->payload(['template' => 'classic']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['template']);
+    }
+
+    public function test_a_signature_image_is_stored_with_the_certificate(): void
+    {
+        $signature = 'data:image/png;base64,' . base64_encode(random_bytes(120_000));
+
+        $this->asAdmin()
+            ->postJson('/api/system/certificates', $this->payload([
+                'design' => $this->design([], ['directorSignature' => $signature]),
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.design.content.directorSignature', $signature);
+    }
+
+    public function test_an_issued_certificate_can_be_corrected(): void
+    {
+        $id = $this->asAdmin()->postJson('/api/system/certificates', $this->payload())->json('data.id');
+        $number = Certificate::find($id)->certificate_number;
+
+        $this->asAdmin()
+            ->patchJson("/api/system/certificates/{$id}", [
+                'title'    => 'Juz Tabarak',
+                'template' => 'dome',
+                'design'   => $this->design([], ['achievement' => 'Juz Tabarak']),
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.certificate_number', $number)
+            ->assertJsonPath('data.template', 'dome')
+            ->assertJsonPath('data.design.content.achievement', 'Juz Tabarak');
+    }
+
+    public function test_a_revoked_certificate_cannot_be_edited(): void
+    {
+        $cert = Certificate::factory()->create(['revoked_at' => now(), 'title' => 'Before']);
+
+        $this->asAdmin()
+            ->patchJson("/api/system/certificates/{$cert->id}", ['title' => 'After'])
+            ->assertUnprocessable();
+
+        $this->assertSame('Before', $cert->fresh()->title);
+    }
+
+    public function test_a_certificate_names_its_teacher_and_course(): void
+    {
+        ['teacher' => $teacher, 'user' => $user] = $this->teacherUser();
+        $course = Course::create([
+            'slug' => 'tajweed', 'title' => 'Tajweed', 'short_description' => 'x', 'long_description' => 'x',
+            'icon' => 'BookOpen', 'level' => 'Beginner', 'features' => ['x'], 'outcomes' => ['x'],
+            'seo_title' => 'x', 'seo_description' => 'x',
+            'curriculum' => [], 'personas' => [], 'faqs' => [], 'related_slugs' => [], 'specialty_tags' => [],
+            'active' => true, 'sort_order' => 0,
+        ]);
+        $cert = Certificate::factory()->create(['teacher_id' => $teacher->id, 'course_id' => $course->id]);
+
+        $this->asAdmin()
+            ->getJson("/api/system/certificates/{$cert->id}")
+            ->assertOk()
+            ->assertJsonPath('data.teacher.name', $user->name)
+            ->assertJsonPath('data.course.name', 'Tajweed');
+    }
+
+    // ── Templates ─────────────────────────────────────────────────────────────
+
+    public function test_templates_are_empty_until_one_is_customised(): void
+    {
+        $response = $this->asAdmin()->getJson('/api/system/certificates/templates')->assertOk();
+
+        $this->assertSame('{"data":{}}', $response->getContent());
+    }
+
+    public function test_a_template_can_be_customised_and_reset(): void
+    {
+        $this->asAdmin()
+            ->putJson('/api/system/certificates/templates/mihrab', ['design' => $this->design(['motif' => 'lattice'])])
+            ->assertOk();
+        $this->asAdmin()
+            ->putJson('/api/system/certificates/templates/mihrab', ['design' => $this->design(['motif' => 'rosette'])])
+            ->assertOk();
+
+        $this->asAdmin()
+            ->getJson('/api/system/certificates/templates')
+            ->assertOk()
+            ->assertJsonPath('data.mihrab.theme.motif', 'rosette')
+            ->assertJsonMissingPath('data.dome');
+
+        $this->asAdmin()->deleteJson('/api/system/certificates/templates/mihrab')->assertNoContent();
+
+        $this->asAdmin()
+            ->getJson('/api/system/certificates/templates')
+            ->assertJsonMissingPath('data.mihrab');
+    }
+
+    public function test_an_unknown_template_is_not_found(): void
+    {
+        $this->asAdmin()
+            ->putJson('/api/system/certificates/templates/classic', ['design' => $this->design()])
+            ->assertNotFound();
+    }
+
+    public function test_changing_a_template_leaves_issued_certificates_alone(): void
+    {
+        $id = $this->asAdmin()->postJson('/api/system/certificates', $this->payload())->json('data.id');
+
+        $this->asAdmin()
+            ->putJson('/api/system/certificates/templates/illumination', ['design' => $this->design(['font' => 'modern'])])
+            ->assertOk();
+
+        $this->assertSame('script', Certificate::find($id)->design['theme']['font']);
+    }
+
+    public function test_a_supervisor_sees_certificates_but_cannot_issue_or_redesign_them(): void
+    {
+        $supervisor = $this->staffUser('supervisor');
+        $cert = Certificate::factory()->create();
+
+        $this->actingAs($supervisor, 'sanctum');
+        $this->getJson('/api/system/certificates')->assertOk();
+        $this->getJson("/api/system/certificates/{$cert->id}")->assertOk();
+        $this->getJson('/api/system/certificates/templates')->assertOk();
+
+        $this->postJson('/api/system/certificates', $this->payload())->assertForbidden();
+        $this->patchJson("/api/system/certificates/{$cert->id}", ['title' => 'x'])->assertForbidden();
+        $this->putJson('/api/system/certificates/templates/dome', ['design' => $this->design()])->assertForbidden();
     }
 }

@@ -46,6 +46,7 @@ const PATH_KEYS: Record<string, string> = {
   'audit-log':         'breadcrumbs.auditLog',
   new:                 'breadcrumbs.new',
   edit:                'breadcrumbs.edit',
+  customize:           'breadcrumbs.customize',
 }
 
 export function pathToCrumbs(pathname: string): Crumb[] {
