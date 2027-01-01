@@ -22,7 +22,7 @@ class PaymentsController extends Controller
             // Deleting a student soft-deletes only the student; their packages stay behind and
             // would list as blank rows with no name, teacher or phone.
             ->whereHas('student')
-            ->with(['student.assignedTeacher.user', 'student.guardian'])
+            ->with(['student.assignedTeacher.user', 'student.additionalTeachers.user', 'student.guardian'])
             ->when($request->payment_status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->search, fn ($q, $s) => $q->whereHas('student', fn ($sq) =>
                 $sq->where('name', 'like', "%{$s}%")
@@ -30,7 +30,7 @@ class PaymentsController extends Controller
                    ->orWhereHas('guardian', fn ($gq) => $gq->where('whatsapp', 'like', "%{$s}%"))
             ))
             ->when($request->teacher_id, fn ($q, $tid) => $q->whereHas('student', fn ($sq) =>
-                $sq->where('assigned_teacher_id', $tid)
+                $sq->taughtBy((int) $tid)
             ));
 
         $sort = $request->sort_by ?? 'latest';

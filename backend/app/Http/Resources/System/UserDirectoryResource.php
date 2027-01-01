@@ -72,6 +72,13 @@ class UserDirectoryResource extends JsonResource
                     'id'   => $this->studentProfile->assignedTeacher->id,
                     'name' => optional($this->studentProfile->assignedTeacher->user)->name,
                 ] : null,
+                // Teachers who share the student with the main one; all of them use the same package.
+                'additional_teachers'  => $this->studentProfile->relationLoaded('additionalTeachers')
+                    ? $this->studentProfile->additionalTeachers->map(fn ($teacher) => [
+                        'id'   => $teacher->id,
+                        'name' => optional($teacher->user)->name,
+                    ])->values()
+                    : [],
                 'guardian'             => $this->studentProfile->relationLoaded('guardian') && $this->studentProfile->guardian ? [
                     'id'       => $this->studentProfile->guardian->id,
                     'name'     => $this->studentProfile->guardian->name,

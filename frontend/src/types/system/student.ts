@@ -60,6 +60,8 @@ export interface Student {
   guardian: GuardianRef | null
   course: StudentCourseRef | null
   assigned_teacher: StudentTeacherRef | null
+  /** Teachers who share the student with the main one; their lessons use the same package. */
+  additional_teachers?: StudentTeacherRef[]
   status: StudentStatus
   sessions_per_month: number
   session_duration_min: number

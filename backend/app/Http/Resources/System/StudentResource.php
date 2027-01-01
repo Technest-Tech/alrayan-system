@@ -32,6 +32,11 @@ class StudentResource extends JsonResource
                 'id'   => $this->assignedTeacher->id,
                 'name' => optional($this->assignedTeacher->user)->name,
             ]),
+            // Teachers who share the student with the main one; all of them use the same package.
+            'additional_teachers'  => $this->whenLoaded('additionalTeachers', fn() => $this->additionalTeachers->map(fn($teacher) => [
+                'id'   => $teacher->id,
+                'name' => optional($teacher->user)->name,
+            ])->values()),
             'status'               => $this->status,
             'sessions_per_month'   => $this->sessions_per_month,
             'session_duration_min' => $this->session_duration_min,

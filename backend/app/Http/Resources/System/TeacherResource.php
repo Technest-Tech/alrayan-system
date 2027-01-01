@@ -22,7 +22,8 @@ class TeacherResource extends JsonResource
             'per_minute_rate_45'    => $this->per_minute_rate_45,
             'per_minute_rate_60'    => $this->per_minute_rate_60,
             'is_active'             => $this->is_active,
-            'student_count'         => $this->whenCounted('students'),
+            // Main students plus the ones shared with another teacher.
+            'student_count'         => $this->whenCounted('students', fn () => $this->students_count + (int) ($this->additional_students_count ?? 0)),
             'last_login_at'         => optional($this->user)->last_login_at,
             'invite_pending'        => optional($this->user)->last_login_at === null,
             'created_at'            => $this->created_at,

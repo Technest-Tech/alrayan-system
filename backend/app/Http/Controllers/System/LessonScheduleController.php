@@ -61,7 +61,7 @@ class LessonScheduleController extends Controller
         if (auth()->user()->role === 'teacher') {
             $teacherId = (int) auth()->user()->teacher?->id;
             $student = Student::find($request->student_id);
-            abort_unless($student && $student->assigned_teacher_id === $teacherId, 403, 'You can only schedule your own students.');
+            abort_unless($student && $student->isTaughtBy($teacherId), 403, 'You can only schedule your own students.');
         }
 
         $schedule = LessonSchedule::create([
@@ -115,7 +115,7 @@ class LessonScheduleController extends Controller
             $data['teacher_id'] = $teacherId;
             if (! empty($data['student_id'])) {
                 $student = Student::find($data['student_id']);
-                abort_unless($student && $student->assigned_teacher_id === $teacherId, 403, 'You can only assign your own students.');
+                abort_unless($student && $student->isTaughtBy($teacherId), 403, 'You can only assign your own students.');
             }
         }
 

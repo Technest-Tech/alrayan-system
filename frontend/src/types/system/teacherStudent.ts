@@ -17,6 +17,8 @@ export interface PackageProgress {
 /** A card on My Students. The package is null until the student has enrolled. */
 export interface MyStudent extends Student {
   current_package: PackageProgress | null
+  /** The other teachers of this student. Their lessons use up the same package. */
+  co_teachers?: string[]
 }
 
 export interface MyStudentProfile extends Omit<MyStudent, 'currency' | 'monthly_price_minor' | 'custom_discount_pct'> {

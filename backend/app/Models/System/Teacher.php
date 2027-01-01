@@ -26,7 +26,25 @@ class Teacher extends Model
     ];
 
     public function user()          { return $this->belongsTo(User::class); }
+    /** Students this teacher is the main teacher of. */
     public function students()      { return $this->hasMany(Student::class, 'assigned_teacher_id'); }
+
+    /** Students this teacher shares with their main teacher. */
+    public function additionalStudents()
+    {
+        return $this->belongsToMany(Student::class, 'sys_student_teachers', 'teacher_id', 'student_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * Everyone this teacher teaches: as the main teacher or an additional one.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<Student>
+     */
+    public function allStudents()
+    {
+        return Student::query()->taughtBy($this->id);
+    }
     public function whatsappGroup() { return $this->belongsTo(WhatsAppGroup::class, 'whatsapp_group_id'); }
     public function availability() { return $this->hasMany(TeacherAvailability::class, 'teacher_id')->orderBy('day_of_week')->orderBy('start_time'); }
     public function leaves()       { return $this->hasMany(TeacherLeave::class, 'teacher_id'); }

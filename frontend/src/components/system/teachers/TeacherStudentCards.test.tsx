@@ -32,6 +32,16 @@ describe('TeacherStudentCards', () => {
     expect(screen.getByText('No package yet')).toBeInTheDocument()
   })
 
+  it('tells the teacher who else teaches a shared student', () => {
+    show({ ...student, co_teachers: ['Omar Said', 'Sara Ali'] })
+    expect(screen.getByText('Also taught by Omar Said, Sara Ali')).toBeInTheDocument()
+  })
+
+  it('says nothing about sharing when the teacher has the student alone', () => {
+    show({ ...student, co_teachers: [] })
+    expect(screen.queryByText(/also taught by/i)).not.toBeInTheDocument()
+  })
+
   it("keeps the admin's cards, which carry no package, on the admin profile", () => {
     show({ ...student, current_package: undefined } as unknown as MyStudent)
 

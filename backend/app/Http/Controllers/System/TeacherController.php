@@ -27,7 +27,7 @@ class TeacherController extends Controller
             ])
             ->allowedSorts(['created_at'])
             ->with('user')
-            ->withCount('students')
+            ->withCount(['students', 'additionalStudents'])
             ->paginate($request->integer('per_page', 25));
 
         return TeacherResource::collection($teachers);
@@ -91,7 +91,7 @@ class TeacherController extends Controller
         $this->authorize('update', $teacher);
 
         abort_if(
-            $teacher->students()->exists(),
+            $teacher->allStudents()->exists(),
             422,
             'Cannot deactivate a teacher with assigned students. Reassign their students first.'
         );

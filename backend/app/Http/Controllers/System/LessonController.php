@@ -44,8 +44,8 @@ class LessonController extends Controller
 
     /**
      * Resolve the teacher_id to persist on a write. A teacher is always forced
-     * to their own id and may only act on their own students; admins/supervisors
-     * keep whatever was requested.
+     * to their own id and may only act on students they teach (as the main teacher
+     * or an additional one); admins/supervisors keep whatever was requested.
      */
     private function resolveWriteTeacherId(int $requestedTeacherId, Student $student): int
     {
@@ -54,7 +54,7 @@ class LessonController extends Controller
         }
 
         $teacherId = (int) auth()->user()->teacher?->id;
-        abort_unless($student->assigned_teacher_id === $teacherId, 403, 'You can only create lessons for your own students.');
+        abort_unless($student->isTaughtBy($teacherId), 403, 'You can only create lessons for your own students.');
 
         return $teacherId;
     }
@@ -248,7 +248,7 @@ class LessonController extends Controller
             $data['teacher_id'] = $teacherId;
             if (! empty($data['student_id'])) {
                 $student = Student::find($data['student_id']);
-                abort_unless($student && $student->assigned_teacher_id === $teacherId, 403, 'You can only assign your own students.');
+                abort_unless($student && $student->isTaughtBy($teacherId), 403, 'You can only assign your own students.');
             }
         }
 

@@ -38,6 +38,36 @@ class Student extends Model
     public function course()          { return $this->belongsTo(Course::class); }
     public function assignedTeacher() { return $this->belongsTo(Teacher::class, 'assigned_teacher_id'); }
     public function whatsappGroup()   { return $this->belongsTo(WhatsAppGroup::class, 'whatsapp_group_id'); }
+
+    /**
+     * Teachers who share this student with the main teacher (assigned_teacher_id). They see the
+     * student and log lessons for them, and those lessons use up the same package: packages
+     * belong to the student, not to a teacher.
+     */
+    public function additionalTeachers()
+    {
+        return $this->belongsToMany(Teacher::class, 'sys_student_teachers', 'student_id', 'teacher_id')
+            ->withTimestamps();
+    }
+
+    /** Whether this teacher teaches the student, as the main teacher or an additional one. */
+    public function isTaughtBy(?int $teacherId): bool
+    {
+        if (! $teacherId) {
+            return false;
+        }
+
+        return (int) $this->assigned_teacher_id === $teacherId
+            || $this->additionalTeachers()->whereKey($teacherId)->exists();
+    }
+
+    /** Students this teacher teaches, as the main teacher or an additional one. */
+    public function scopeTaughtBy($query, $teacherId): void
+    {
+        $query->where(fn ($q) => $q
+            ->where($this->qualifyColumn('assigned_teacher_id'), $teacherId)
+            ->orWhereHas('additionalTeachers', fn ($t) => $t->whereKey($teacherId)));
+    }
     public function timeline()        { return $this->hasMany(StudentTimelineEntry::class, 'student_id')->latest(); }
     public function notes()           { return $this->hasMany(StudentNote::class, 'student_id')->latest(); }
 

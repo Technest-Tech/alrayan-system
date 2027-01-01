@@ -48,6 +48,8 @@ class UpdateUserDirectoryRequest extends FormRequest
             'timezone'              => ['sometimes', 'timezone'],
             'course_id'             => ['sometimes', 'nullable', 'integer', 'exists:courses,id'],
             'assigned_teacher_id'   => ['sometimes', 'nullable', 'integer', 'exists:sys_teachers,id'],
+            'additional_teacher_ids'   => ['sometimes', 'nullable', 'array'],
+            'additional_teacher_ids.*' => ['integer', 'distinct', 'exists:sys_teachers,id'],
             'sessions_per_month'    => ['sometimes', 'nullable', 'integer', 'min:0', 'max:60'],
             'session_duration_min'  => ['sometimes', 'nullable', 'in:30,45,60'],
             'currency'              => ['sometimes', 'nullable', 'string', 'size:3'],

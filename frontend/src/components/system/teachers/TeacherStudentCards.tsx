@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { MessageCircle, Baby, BookOpen, CalendarDays, Clock3, Globe, Mail, Package } from 'lucide-react'
+import { MessageCircle, Baby, BookOpen, CalendarDays, Clock3, Globe, Mail, Package, Users } from 'lucide-react'
 import { formatHours } from '@/lib/system/packageHours'
 import type { Student, StudentStatus } from '@/types/system/student'
 import type { MyStudent, PackageProgress } from '@/types/system/teacherStudent'
@@ -113,7 +113,7 @@ export function PackageBar({ pkg, className = '' }: { pkg: PackageProgress; clas
 // ── Single card ───────────────────────────────────────────────
 
 /** Only My Students sends the package; the admin's teacher page lists plain students. */
-type CardStudent = Student & Partial<Pick<MyStudent, 'current_package'>>
+type CardStudent = Student & Partial<Pick<MyStudent, 'current_package' | 'co_teachers'>>
 
 function StudentCard({ student, profileBase }: { student: CardStudent; profileBase: string }) {
   const { t } = useI18n()
@@ -170,6 +170,13 @@ function StudentCard({ student, profileBase }: { student: CardStudent; profileBa
             {isChild && student.guardian?.name && (
               <p className="text-xs truncate mt-0.5" style={{ color: 'rgb(90 100 112)' }}>
                 {`${t('teachers.guardianLabel')} ${student.guardian.name}`}
+              </p>
+            )}
+            {/* Shared student: the package hours go down with the other teacher's lessons too. */}
+            {!!student.co_teachers?.length && (
+              <p className="flex items-center gap-1 text-xs mt-0.5 min-w-0" style={{ color: 'rgb(30 90 171)' }}>
+                <Users size={11} className="shrink-0" />
+                <span className="truncate">{t('teacher.students.sharedWith', { names: student.co_teachers.join(', ') })}</span>
               </p>
             )}
           </div>

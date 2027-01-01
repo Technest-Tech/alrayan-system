@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { toast } from 'sonner'
 import { X, Plus, Star, Upload, Trash2, Loader2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { MultiSelect } from '@/components/system/primitives/MultiSelect'
 import { useCourses } from '@/hooks/system/useCourses'
 import { useTeachers } from '@/hooks/system/useTeachers'
 import { useGuardians } from '@/hooks/system/useGuardians'
@@ -60,6 +61,7 @@ interface FormState {
   timezone: string
   course_id: string
   assigned_teacher_id: string
+  additional_teacher_ids: string[]
   sessions_per_month: string
   session_duration_min: string
   currency: string
@@ -85,7 +87,7 @@ function blank(): FormState {
     role: '', name: '', emails: [''], primaryEmail: 0, phones: [''], primaryPhone: 0, password: '',
     birthday: '', gender: '', language: 'en', status: 'active', notes: '',
     photo_url: '', documents: { graduation_certificate: '', id_front: '', id_back: '' }, relatives: [],
-    country: '', timezone: '', course_id: '', assigned_teacher_id: '',
+    country: '', timezone: '', course_id: '', assigned_teacher_id: '', additional_teacher_ids: [],
     sessions_per_month: '', session_duration_min: '30', currency: 'USD',
     tariff: '', teacher_tariff: '', package_hours: '', source: 'manual',
     family_mode: 'none', guardian_id: '', guardian_name: '', guardian_whatsapp: '',
@@ -119,6 +121,7 @@ function fromUser(u: DirectoryUser): FormState {
     f.timezone = p.timezone ?? ''
     f.course_id = p.course ? String(p.course.id) : ''
     f.assigned_teacher_id = p.assigned_teacher ? String(p.assigned_teacher.id) : ''
+    f.additional_teacher_ids = (p.additional_teachers ?? []).map((tchr) => String(tchr.id))
     f.sessions_per_month = String(p.sessions_per_month ?? '')
     f.session_duration_min = String(p.session_duration_min ?? 30)
     f.currency = p.currency ?? 'USD'
@@ -251,6 +254,8 @@ export function UserFormDialog({ open, onOpenChange, user }: Props) {
         timezone: form.timezone,
         course_id: form.course_id ? Number(form.course_id) : null,
         assigned_teacher_id: form.assigned_teacher_id ? Number(form.assigned_teacher_id) : null,
+        // The main teacher is never also an additional one.
+        additional_teacher_ids: form.additional_teacher_ids.filter((tid) => tid !== form.assigned_teacher_id).map(Number),
         sessions_per_month: form.sessions_per_month ? Number(form.sessions_per_month) : null,
         session_duration_min: Number(form.session_duration_min),
         currency: form.currency,
@@ -462,6 +467,16 @@ export function UserFormDialog({ open, onOpenChange, user }: Props) {
                           {teachers.map((tchr) => <SelectItem key={tchr.id} value={String(tchr.id)}>{tchr.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
+                    </Field>
+                    <Field label={t('users.additionalTeachers')} hint={t('users.additionalTeachersHint')}>
+                      <MultiSelect
+                        value={form.additional_teacher_ids.filter((tid) => tid !== form.assigned_teacher_id)}
+                        onChange={(v) => set('additional_teacher_ids', v)}
+                        options={teachers
+                          .filter((tchr) => String(tchr.id) !== form.assigned_teacher_id)
+                          .map((tchr) => ({ value: String(tchr.id), label: tchr.name ?? `#${tchr.id}` }))}
+                        placeholder={t('users.noAdditionalTeachers')}
+                      />
                     </Field>
                     <Field label={t('users.packagePrice')}>
                       <input type="number" min={0} className={inp} style={inpStyle} placeholder="40" value={form.tariff} onChange={(e) => set('tariff', e.target.value)} />

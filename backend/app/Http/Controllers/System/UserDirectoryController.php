@@ -15,6 +15,7 @@ use App\Models\System\StudentPackage;
 use App\Services\System\AuditLog;
 use App\Services\System\PackageService;
 use App\Services\System\StudentCreator;
+use App\Services\System\StudentTeachers;
 use App\Services\System\TeacherCreator;
 use App\Services\System\UserProvisioner;
 use Illuminate\Database\QueryException;
@@ -52,9 +53,10 @@ class UserDirectoryController extends Controller
                 AllowedFilter::callback('activity', fn ($query, $value) => (int) $value === 30
                     ? $query->where('last_login_at', '>=', now()->subDays(30))
                     : $query),
+                // Everyone the teacher teaches: as the main teacher or an additional one.
                 AllowedFilter::callback('assigned_teacher', fn ($query, $value) => $query->whereHas(
                     'studentProfile',
-                    fn ($s) => $s->where('assigned_teacher_id', $value),
+                    fn ($s) => $s->taughtBy((int) $value),
                 )),
                 AllowedFilter::callback('course', fn ($query, $value) => $query->where(function ($q) use ($value) {
                     $q->whereHas('studentProfile', fn ($s) => $s->where('course_id', $value))
@@ -73,6 +75,7 @@ class UserDirectoryController extends Controller
                 'phones',
                 'studentProfile.course',
                 'studentProfile.assignedTeacher.user',
+                'studentProfile.additionalTeachers.user',
                 'studentProfile.guardian',
                 'teacherProfile',
                 'guardianProfile',
@@ -107,7 +110,8 @@ class UserDirectoryController extends Controller
     {
         $user = User::with([
             'roles', 'permissions', 'emails', 'phones',
-            'studentProfile.course', 'studentProfile.assignedTeacher.user', 'studentProfile.guardian',
+            'studentProfile.course', 'studentProfile.assignedTeacher.user', 'studentProfile.additionalTeachers.user',
+            'studentProfile.guardian',
             'teacherProfile', 'guardianProfile',
         ])->findOrFail($id);
 
@@ -200,6 +204,12 @@ class UserDirectoryController extends Controller
             if ($fields) {
                 $user->studentProfile->update($fields);
                 $this->syncOpenPackage($user->studentProfile->fresh(), $fields);
+            }
+
+            // After the update above, so a teacher who has just become the main one is dropped
+            // from the additional list rather than kept in both places.
+            if (array_key_exists('additional_teacher_ids', $data)) {
+                app(StudentTeachers::class)->sync($user->studentProfile, $data['additional_teacher_ids'] ?? []);
             }
         }
 
@@ -320,7 +330,7 @@ class UserDirectoryController extends Controller
 
         $user = User::with('teacherProfile')->findOrFail($id);
 
-        if ($user->teacherProfile && $user->teacherProfile->students()->exists()) {
+        if ($user->teacherProfile && $user->teacherProfile->allStudents()->exists()) {
             return response()->json([
                 'message' => 'Cannot suspend or archive a teacher with assigned students. Reassign their students first.',
             ], 422);
@@ -400,6 +410,9 @@ class UserDirectoryController extends Controller
 
     private function unassignStudents(Teacher $teacher): int
     {
+        // Students they only shared keep their main teacher; the link alone goes.
+        $teacher->additionalStudents()->detach();
+
         return Student::where('assigned_teacher_id', $teacher->id)
             ->update(['assigned_teacher_id' => null]);
     }
@@ -439,7 +452,8 @@ class UserDirectoryController extends Controller
     {
         return $user->load([
             'roles', 'permissions', 'emails', 'phones',
-            'studentProfile.course', 'studentProfile.assignedTeacher.user', 'studentProfile.guardian',
+            'studentProfile.course', 'studentProfile.assignedTeacher.user', 'studentProfile.additionalTeachers.user',
+            'studentProfile.guardian',
             'teacherProfile', 'guardianProfile',
         ]);
     }

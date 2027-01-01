@@ -22,6 +22,8 @@ class UpdateStudentRequest extends FormRequest
             'guardian_id'           => ['nullable', 'integer', 'exists:sys_guardians,id'],
             'course_id'             => ['nullable', 'integer', 'exists:courses,id'],
             'assigned_teacher_id'   => ['nullable', 'integer', 'exists:sys_teachers,id'],
+            'additional_teacher_ids'   => ['sometimes', 'nullable', 'array'],
+            'additional_teacher_ids.*' => ['integer', 'distinct', 'exists:sys_teachers,id'],
             'sessions_per_month'    => ['sometimes', 'integer', 'min:0', 'max:60'],
             'session_duration_min'  => ['sometimes', 'in:30,45,60'],
             'currency'              => ['sometimes', 'string', 'size:3'],

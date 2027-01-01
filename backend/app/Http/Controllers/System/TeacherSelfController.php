@@ -38,11 +38,15 @@ class TeacherSelfController extends Controller
         return $teacher;
     }
 
-    /** The teacher's own students, for the "My Students" card grid, each with their current package. */
+    /**
+     * The students this teacher teaches (their own and the ones they share with another teacher),
+     * for the "My Students" card grid, each with their current package.
+     */
     public function students(Request $request, StudentPackageProgress $progress): JsonResponse
     {
-        $students = $this->currentTeacher()->students()
-            ->with(['course', 'guardian'])
+        $teacher  = $this->currentTeacher();
+        $students = $teacher->allStudents()
+            ->with(['course', 'guardian', 'assignedTeacher.user', 'additionalTeachers.user'])
             ->orderBy('name')
             ->get();
 
@@ -52,6 +56,7 @@ class TeacherSelfController extends Controller
             'data' => $students->map(fn (Student $student) => [
                 ...(new StudentResource($student))->resolve($request),
                 'current_package' => $progress->current($packages[$student->id]),
+                'co_teachers'     => $this->coTeachers($student, $teacher),
             ]),
         ]);
     }
@@ -63,7 +68,7 @@ class TeacherSelfController extends Controller
     public function student(Request $request, int $student, StudentPackageProgress $progress): JsonResponse
     {
         $student = $this->ownStudent($student);
-        $student->load(['course', 'guardian']);
+        $student->load(['course', 'guardian', 'assignedTeacher.user', 'additionalTeachers.user']);
 
         $packages = $progress->forStudents(collect([$student->id]))[$student->id];
 
@@ -78,6 +83,7 @@ class TeacherSelfController extends Controller
                 ['currency', 'monthly_price_minor', 'custom_discount_pct'],
             ),
             'current_package' => $progress->current($packages),
+            'co_teachers'     => $this->coTeachers($student, $this->currentTeacher()),
             'packages'        => $packages,
             'stats'           => $this->lessonStats($student),
             'next_lesson'     => $next ? [
@@ -115,7 +121,26 @@ class TeacherSelfController extends Controller
     /** Another teacher's student reads as not found rather than forbidden. */
     private function ownStudent(int $id): Student
     {
-        return $this->currentTeacher()->students()->findOrFail($id);
+        return $this->currentTeacher()->allStudents()->findOrFail($id);
+    }
+
+    /**
+     * Names of the other teachers who teach this student. Their lessons use up the same package,
+     * so the teacher needs to know the hours are not theirs alone.
+     *
+     * @return list<string>
+     */
+    private function coTeachers(Student $student, Teacher $me): array
+    {
+        return collect([$student->assignedTeacher])
+            ->concat($student->additionalTeachers)
+            ->filter()
+            ->reject(fn (Teacher $teacher) => $teacher->id === $me->id)
+            ->unique('id')
+            ->map(fn (Teacher $teacher) => $teacher->user?->name)
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /** Everything but the lessons still to come, which a recurring schedule books weeks ahead. */

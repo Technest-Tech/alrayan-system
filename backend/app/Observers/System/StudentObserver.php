@@ -23,6 +23,9 @@ class StudentObserver
     public function updated(Student $student): void
     {
         if ($student->assigned_teacher_id && $student->wasChanged('assigned_teacher_id')) {
+            // Promoted from additional teacher to main: one teacher must not be listed twice.
+            $student->additionalTeachers()->detach($student->assigned_teacher_id);
+
             $this->notifier->studentAssigned($student);
         }
     }

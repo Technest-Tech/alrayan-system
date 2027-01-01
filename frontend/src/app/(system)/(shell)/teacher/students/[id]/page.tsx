@@ -3,7 +3,7 @@ import { use, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
   BookOpen, CalendarClock, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Globe, History,
-  Mail, MessageCircle, Package, UserRound, UserX,
+  Mail, MessageCircle, Package, UserRound, UserX, Users,
 } from 'lucide-react'
 import { EmptyState } from '@/components/system/primitives/EmptyState'
 import { StudentStatusBadge } from '@/components/system/students/StudentStatusBadge'
@@ -184,6 +184,13 @@ function Header({ student }: { student: MyStudentProfile }) {
               <Fact icon={<CalendarDays size={13} />}>{t('teachers.since')} {day(student.enrolled_at)}</Fact>
             )}
           </div>
+          {/* Shared student: explains why the package hours move without this teacher's lessons. */}
+          {!!student.co_teachers?.length && (
+            <p className="flex items-start gap-1.5 mt-3 text-xs" style={{ color: 'rgb(30 90 171)' }}>
+              <Users size={13} className="shrink-0 mt-px" />
+              <span>{t('teacher.students.sharedPackageHint', { names: student.co_teachers.join(', ') })}</span>
+            </p>
+          )}
         </div>
       </div>
     </Panel>

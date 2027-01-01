@@ -14,8 +14,10 @@ use App\Models\System\StudentTimelineEntry;
 use App\Models\TrialBooking;
 use App\Services\System\AuditLog;
 use App\Services\System\StudentCreator;
+use App\Services\System\StudentTeachers;
 use App\Services\System\StudentTimelineRecorder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -31,7 +33,8 @@ class StudentController extends Controller
             ->allowedFilters([
                 AllowedFilter::exact('status'),
                 AllowedFilter::exact('course_id'),
-                AllowedFilter::exact('assigned_teacher_id'),
+                // Everyone the teacher teaches: as the main teacher or an additional one.
+                AllowedFilter::callback('assigned_teacher_id', fn ($query, $value) => $query->taughtBy((int) $value)),
                 AllowedFilter::exact('country'),
                 AllowedFilter::exact('student_type'),
                 AllowedFilter::scope('no_whatsapp'),
@@ -39,7 +42,7 @@ class StudentController extends Controller
             ])
             ->allowedSorts(['created_at', 'enrolled_at', 'name'])
             ->defaultSort('-created_at')
-            ->with(['course', 'assignedTeacher.user', 'guardian'])
+            ->with(['course', 'assignedTeacher.user', 'additionalTeachers.user', 'guardian'])
             ->paginate($request->integer('per_page', 25));
 
         return StudentResource::collection($students);
@@ -53,6 +56,7 @@ class StudentController extends Controller
             'guardian.students',
             'course',
             'assignedTeacher.user',
+            'additionalTeachers.user',
             'siblings.course',
             'siblings.assignedTeacher.user',
             'timeline.actor',
@@ -68,16 +72,21 @@ class StudentController extends Controller
 
         $student = $creator->create($request->validated(), auth()->id());
 
-        return new StudentDetailResource($student->load(['guardian.students', 'course', 'assignedTeacher.user']));
+        return new StudentDetailResource($student->load(['guardian.students', 'course', 'assignedTeacher.user', 'additionalTeachers.user']));
     }
 
-    public function update(UpdateStudentRequest $request, Student $student): StudentDetailResource
+    public function update(UpdateStudentRequest $request, Student $student, StudentTeachers $teachers): StudentDetailResource
     {
         $this->authorize('update', $student);
 
         $old = $student->only(['assigned_teacher_id', 'monthly_price_minor', 'currency', 'sessions_per_month', 'session_duration_min']);
 
-        $student->update($request->validated());
+        // Additional teachers live in their own table, not on the student row.
+        $student->update(Arr::except($request->validated(), ['additional_teacher_ids']));
+
+        if ($request->has('additional_teacher_ids')) {
+            $teachers->sync($student, $request->input('additional_teacher_ids') ?? []);
+        }
 
         $recorder = app(StudentTimelineRecorder::class);
 
@@ -95,7 +104,7 @@ class StudentController extends Controller
             }
         }
 
-        return new StudentDetailResource($student->fresh()->load(['course', 'assignedTeacher.user']));
+        return new StudentDetailResource($student->fresh()->load(['course', 'assignedTeacher.user', 'additionalTeachers.user']));
     }
 
     private function generateStudentEmail(string $name): string

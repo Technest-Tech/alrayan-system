@@ -20,6 +20,7 @@ class StudentCreator
     public function __construct(
         private readonly UserProvisioner $provisioner,
         private readonly PackageService $packages,
+        private readonly StudentTeachers $teachers,
     ) {}
 
     /**
@@ -69,6 +70,10 @@ class StudentCreator
                 'trial_booking_id'     => $data['trial_booking_id'] ?? null,
                 'status'               => 'trial',
             ]);
+
+            if (! empty($data['additional_teacher_ids'])) {
+                $this->teachers->sync($student, $data['additional_teacher_ids']);
+            }
 
             StudentTimelineEntry::create([
                 'student_id'    => $student->id,

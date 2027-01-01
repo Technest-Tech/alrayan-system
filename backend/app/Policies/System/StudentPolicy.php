@@ -16,7 +16,7 @@ class StudentPolicy
     {
         if ($user->role === 'admin') return true;
         if ($user->role === 'teacher') {
-            return $student->assigned_teacher_id === optional($user->teacher)->id;
+            return $student->isTaughtBy($user->teacher?->id);
         }
         return $user->can('students.view');
     }

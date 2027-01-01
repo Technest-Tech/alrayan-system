@@ -179,7 +179,9 @@ class StudentAnalyticsController extends Controller
             ],
             'filters' => [
                 'teachers' => Teacher::query()
-                    ->whereIn('id', Student::query()->whereNotNull('assigned_teacher_id')->select('assigned_teacher_id'))
+                    ->where(fn ($q) => $q
+                        ->whereIn('id', Student::query()->whereNotNull('assigned_teacher_id')->select('assigned_teacher_id'))
+                        ->orWhereHas('additionalStudents'))
                     ->with('user:id,name')
                     ->get(['id', 'user_id'])
                     ->map(fn (Teacher $teacher) => [
@@ -217,7 +219,7 @@ class StudentAnalyticsController extends Controller
         };
 
         if ($teacherId = $request->integer('teacher_id')) {
-            $query->where('assigned_teacher_id', $teacherId);
+            $query->taughtBy($teacherId);
         }
 
         $sort = $request->string('sort', 'name')->toString();

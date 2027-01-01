@@ -6,11 +6,13 @@ use App\Models\System\Student;
 use App\Models\System\StudentPackage;
 use App\Models\User;
 use App\Support\System\NotificationTypes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * In-app notifications for a student's assigned teacher: a student assigned to them, a
- * package paid, a package used up.
+ * In-app notifications for a student's teachers: a student assigned to them, a package paid, a
+ * package used up. A student shared by several teachers notifies each of them, because every
+ * one of them teaches from the same package.
  *
  * Each one waits for the surrounding transaction to commit, so a rolled-back save never
  * notifies and the message reads committed data — enrolment creates the student's first
@@ -21,29 +23,42 @@ use Illuminate\Support\Facades\DB;
  */
 class TeacherNotifier
 {
-    public function studentAssigned(Student $student): void
+    /**
+     * @param  list<int>|null  $teacherIds  Only these teachers (ones just added to a shared
+     *                                      student); by default the student's main teacher.
+     */
+    public function studentAssigned(Student $student, ?array $teacherIds = null): void
     {
-        $this->afterCommit(function () use ($student) {
+        $this->afterCommit(function () use ($student, $teacherIds) {
             $student = $student->fresh();
-            $teacher = $this->teacherUserFor($student);
-            if (! $teacher) {
+            if (! $student) {
+                return;
+            }
+
+            $teachers = $teacherIds === null
+                ? collect([$student->assignedTeacher?->user])->filter()
+                : $this->teacherUsersFor($student, $teacherIds);
+
+            if ($teachers->isEmpty()) {
                 return;
             }
 
             $hours = $this->currentPackageHours($student);
 
-            NotificationService::push(
-                $teacher,
-                NotificationTypes::TEACHER_STUDENT_ASSIGNED,
-                'New student assigned',
-                "{$student->name} has been assigned to you." . ($hours > 0 ? " Package: {$hours} hours." : ''),
-                $this->studentLink($student),
-                [
-                    'student_id'    => $student->id,
-                    'student_name'  => $student->name,
-                    'package_hours' => $hours,
-                ],
-            );
+            foreach ($teachers as $teacher) {
+                NotificationService::push(
+                    $teacher,
+                    NotificationTypes::TEACHER_STUDENT_ASSIGNED,
+                    'New student assigned',
+                    "{$student->name} has been assigned to you." . ($hours > 0 ? " Package: {$hours} hours." : ''),
+                    $this->studentLink($student),
+                    [
+                        'student_id'    => $student->id,
+                        'student_name'  => $student->name,
+                        'package_hours' => $hours,
+                    ],
+                );
+            }
         });
     }
 
@@ -88,9 +103,9 @@ class TeacherNotifier
      */
     private function pushForPackage(StudentPackage $package, string $type, string $title, callable $body): void
     {
-        $student = $package->student;
-        $teacher = $this->teacherUserFor($student);
-        if (! $teacher) {
+        $student  = $package->student;
+        $teachers = $this->teacherUsersFor($student);
+        if ($teachers->isEmpty()) {
             return;
         }
 
@@ -98,20 +113,22 @@ class TeacherNotifier
             ? 'the down-payment package'
             : "package #{$package->package_number}";
 
-        NotificationService::pushOnce(
-            $teacher,
-            $type,
-            $title,
-            $body($student->name, $label),
-            $this->studentLink($student) . "&package={$package->id}",
-            [
-                'student_id'     => $student->id,
-                'student_name'   => $student->name,
-                'package_id'     => $package->id,
-                'package_number' => (int) $package->package_number,
-                'package_hours'  => (int) $package->package_hours,
-            ],
-        );
+        foreach ($teachers as $teacher) {
+            NotificationService::pushOnce(
+                $teacher,
+                $type,
+                $title,
+                $body($student->name, $label),
+                $this->studentLink($student) . "&package={$package->id}",
+                [
+                    'student_id'     => $student->id,
+                    'student_name'   => $student->name,
+                    'package_id'     => $package->id,
+                    'package_number' => (int) $package->package_number,
+                    'package_hours'  => (int) $package->package_hours,
+                ],
+            );
+        }
     }
 
     /**
@@ -124,9 +141,26 @@ class TeacherNotifier
         DB::afterCommit(fn () => rescue($notify));
     }
 
-    private function teacherUserFor(?Student $student): ?User
+    /**
+     * The accounts of the student's teachers: the main one and those who share the student.
+     *
+     * @param  list<int>|null  $only  Keep just these teacher ids.
+     * @return Collection<int, User>
+     */
+    private function teacherUsersFor(?Student $student, ?array $only = null): Collection
     {
-        return $student?->assignedTeacher?->user;
+        if (! $student) {
+            return collect();
+        }
+
+        return collect([$student->assignedTeacher])
+            ->concat($student->additionalTeachers()->get())
+            ->filter()
+            ->when($only !== null, fn (Collection $teachers) => $teachers->whereIn('id', $only))
+            ->unique('id')
+            ->map(fn ($teacher) => $teacher->user)
+            ->filter()
+            ->values();
     }
 
     /** The deal the student is on: their latest real package, else the enrolment default. */

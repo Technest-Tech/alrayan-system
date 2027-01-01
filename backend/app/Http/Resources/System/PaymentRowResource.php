@@ -9,7 +9,14 @@ class PaymentRowResource extends JsonResource
     public function toArray($request): array
     {
         $student = $this->student;
-        $teacher = optional($student?->assignedTeacher?->user);
+        // A shared student lists every teacher, main one first.
+        $teacherNames = collect([$student?->assignedTeacher])
+            ->concat($student?->relationLoaded('additionalTeachers') ? $student->additionalTeachers : [])
+            ->filter()
+            ->map(fn ($teacher) => $teacher->user?->name)
+            ->filter()
+            ->unique()
+            ->implode(', ');
 
         return [
             'package_id'           => $this->id,
@@ -17,7 +24,7 @@ class PaymentRowResource extends JsonResource
             'student_name'         => $student?->name,
             // The student's own number first; the guardian's only when the student has none.
             'phone'                => $student?->whatsapp ?: $student?->guardian?->whatsapp,
-            'teacher_name'         => $teacher->name,
+            'teacher_name'         => $teacherNames ?: null,
             'payment_status'       => $this->status,
             'package_number'       => $this->package_number,
             'package_hours'        => $this->package_hours,

@@ -64,9 +64,19 @@ export function UsersDirectoryTable({ data, meta, isLoading, perPage, onView, on
       header: () => <HeaderLabel icon={<GraduationCap size={13} />} label={t('users.columnTeachers')} />,
       enableSorting: false,
       cell: ({ row }) => {
-        const t = studentProfile(row.original)?.assigned_teacher?.name
-        return t
-          ? <span className="inline-flex items-center gap-1.5 text-sm px-2.5 py-1 rounded-full" style={{ background: 'rgb(244 246 250)', color: 'rgb(11 31 58)' }}><GraduationCap size={12} className="opacity-50" />{t}</span>
+        const profile = studentProfile(row.original)
+        // Main teacher first, then the ones who share the student.
+        const names = [profile?.assigned_teacher, ...(profile?.additional_teachers ?? [])]
+          .map((tchr) => tchr?.name)
+          .filter((name): name is string => !!name)
+        return names.length
+          ? (
+            <div className="flex flex-wrap gap-1">
+              {names.map((name, i) => (
+                <span key={`${name}-${i}`} className="inline-flex items-center gap-1.5 text-sm px-2.5 py-1 rounded-full" style={{ background: 'rgb(244 246 250)', color: 'rgb(11 31 58)' }}><GraduationCap size={12} className="opacity-50" />{name}</span>
+              ))}
+            </div>
+          )
           : <Dash />
       },
     },

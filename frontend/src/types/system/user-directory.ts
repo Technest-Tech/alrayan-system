@@ -51,6 +51,8 @@ export interface StudentProfile {
   source?: string
   course: { id: number; name: string } | null
   assigned_teacher: { id: number; name: string | null } | null
+  /** Teachers who share the student with the main one; their lessons use the same package. */
+  additional_teachers?: { id: number; name: string | null }[]
   guardian: { id: number; name: string; whatsapp: string | null } | null
 }
 

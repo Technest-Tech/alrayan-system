@@ -22,6 +22,8 @@ class StoreStudentRequest extends FormRequest
             'guardian_whatsapp'     => ['required_if:student_type,child', 'nullable', 'string', 'max:32'],
             'course_id'             => ['nullable', 'integer', 'exists:courses,id'],
             'assigned_teacher_id'   => ['nullable', 'integer', 'exists:sys_teachers,id'],
+            'additional_teacher_ids'   => ['nullable', 'array'],
+            'additional_teacher_ids.*' => ['integer', 'distinct', 'exists:sys_teachers,id'],
             'sessions_per_month'    => ['nullable', 'integer', 'min:0', 'max:60'],
             'session_duration_min'  => ['nullable', 'in:30,45,60'],
             'currency'              => ['nullable', 'string', 'size:3'],

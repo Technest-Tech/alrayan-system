@@ -12,6 +12,7 @@ import {
   Baby, UserRound, ExternalLink,
 } from 'lucide-react'
 import { useStudent, useUpdateStudent, useStudentTransition, useActivateStudent, useDeleteStudent } from '@/hooks/system/useStudents'
+import { MultiSelect } from '@/components/system/primitives/MultiSelect'
 import { useStudentSessions } from '@/hooks/system/useSessions'
 import { StudentStatusBadge } from '@/components/system/students/StudentStatusBadge'
 import { StudentTimeline } from '@/components/system/students/StudentTimeline'
@@ -302,6 +303,7 @@ const profileSchema = z.object({
   timezone:             z.string().min(1),
   course_id:            z.coerce.number().optional(),
   assigned_teacher_id:  z.coerce.number().optional(),
+  additional_teacher_ids: z.array(z.coerce.number()).optional(),
   sessions_per_month:   z.coerce.number().min(1),
   session_duration_min: z.coerce.number().min(1),
   currency:             z.string().min(1),
@@ -508,6 +510,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
       timezone:             student.timezone ?? '',
       course_id:            student.course?.id,
       assigned_teacher_id:  student.assigned_teacher?.id,
+      additional_teacher_ids: (student.additional_teachers ?? []).map((tc) => tc.id),
       sessions_per_month:   student.sessions_per_month,
       session_duration_min: student.session_duration_min,
       currency:             student.currency,
@@ -715,7 +718,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
           <div className="mt-5 pt-4 pb-5 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 border-t"
             style={{ borderColor: 'rgb(var(--border-default,229 233 240))' }}>
             <StatChip label={t('common.course')}   value={student.course?.name ?? '—'} />
-            <StatChip label={t('common.teacher')}  value={student.assigned_teacher?.name ?? t('status.unassigned')} />
+            <StatChip label={t('common.teacher')}  value={[student.assigned_teacher?.name, ...(student.additional_teachers ?? []).map((tc) => tc.name)].filter(Boolean).join(', ') || t('status.unassigned')} />
             <StatChip label={t('common.sessions')} value={sessions} />
             {student.student_type === 'child'
               ? <StatChip label="Parent" value={student.guardian?.name ?? '—'} />
@@ -887,6 +890,18 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                       noneLabel={t('status.unassigned')}
                     />
                   )} />
+                </div>
+                <div>
+                  <Label>{t('users.additionalTeachers')}</Label>
+                  <Controller name="additional_teacher_ids" control={control} render={({ field }) => (
+                    <MultiSelect
+                      value={((field.value as number[] | undefined) ?? []).map(String)}
+                      onChange={(v) => field.onChange(v.map(Number))}
+                      options={teachers.map((tc) => ({ value: String(tc.id), label: tc.name ?? `Teacher #${tc.id}` }))}
+                      placeholder={t('users.noAdditionalTeachers')}
+                    />
+                  )} />
+                  <p className="text-[11px] mt-1 opacity-50">{t('users.additionalTeachersHint')}</p>
                 </div>
                 <div>
                   <Label>{t('students.sessionsPerMonth')}</Label>

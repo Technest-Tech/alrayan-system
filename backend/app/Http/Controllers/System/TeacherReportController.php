@@ -85,7 +85,7 @@ class TeacherReportController extends Controller
         $monthly = array_values($monthly);
 
         // ── Active students ───────────────────────────────────────────────────
-        $activeStudents = $teacher->students()->where('status', 'active')->count();
+        $activeStudents = $teacher->allStudents()->where('status', 'active')->count();
 
         // ── Leave this year ───────────────────────────────────────────────────
         $leaveDaysTaken = $teacher->leaves()
@@ -281,8 +281,8 @@ class TeacherReportController extends Controller
             ->where(fn($q) => $q->whereNull('content')->orWhere('content', ''))
             ->count();
 
-        $totalStudents  = $teacher->students()->count();
-        $activeStudents = $teacher->students()->where('status', 'active')->count();
+        $totalStudents  = $teacher->allStudents()->count();
+        $activeStudents = $teacher->allStudents()->where('status', 'active')->count();
 
         return response()->json([
             'month'              => $monthStart->format('Y-m'),
